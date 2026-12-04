@@ -1,6 +1,6 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
-  const categoryNames = {all:"Всё собрание",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",audio:"Аудиозаписи",quotes:"Цитаты и записи"};
+  const categoryNames = {all:"Всё собрание",short:"На 5–10 минут",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",quotes:"Цитаты и записи"};
   const memory = new Map();
   const storage = {
     getItem(key) { try { return window.localStorage.getItem(key); } catch { return memory.get(key) ?? null; } },
@@ -46,6 +46,12 @@
     const ids = {all:"countAll",stories:"countStories",novellas:"countNovellas",plays:"countPlays",letters:"countLetters",articles:"countArticles",travel:"countTravel",materials:"countMaterials"};
     Object.entries(ids).forEach(([filter,id]) => { $("#"+id).textContent = count(filter).toLocaleString("ru-RU"); });
     $("#countQuotes").textContent = quoteCards.length;
+    $("#countShort").textContent = readable.filter(isShort).length;
+  }
+
+  function isShort(item) {
+    const minutes = Math.round(item.chars / 1100);
+    return shelfFor(item)==="stories" && minutes>=5 && minutes<=10;
   }
 
   function savedIds() { try { return new Set(JSON.parse(storage.getItem("chekhov-saved")||"[]")); } catch { return new Set(); } }
@@ -70,7 +76,7 @@
     if (["audio", "quotes"].includes(state.filter)) return [];
     return state.catalog.filter(item=>{
       if(!item.available)return false;
-      if(state.filter!=="all"&&shelfFor(item)!==state.filter)return false;
+      if(state.filter==="short" ? !isShort(item) : state.filter!=="all"&&shelfFor(item)!==state.filter)return false;
       if(state.period!=="all"&&state.filter==="stories"&&item.period!==state.period)return false;
       if(state.savedOnly&&!saved.has(item.id))return false;
       return !q||`${item.title} ${item.author} ${item.type} ${item.period}`.toLocaleLowerCase("ru").includes(q);
@@ -141,6 +147,7 @@
     const dialog=$("#reader");if(!dialog.open)dialog.showModal();
     max?.BackButton?.show?.();
     storage.setItem("chekhov-last-book",String(item.id));
+    updateResume();
     try {
       const body=await loadText(item);
       if(state.currentId!==item.id)return;
@@ -171,10 +178,40 @@
   $("#prevBook").addEventListener("click",()=>stepBook(-1));$("#nextBook").addEventListener("click",()=>stepBook(1));
   function stepBook(delta){const list=filtered(),idx=list.findIndex(x=>x.id===state.currentId),next=list[idx+delta];if(next)openReader(next.id);}
   document.addEventListener("keydown",e=>{if(e.key==="/"&&!$("#reader").open&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$("#search").focus();}if(e.key==="Escape"&&$("#reader").open)closeReader();});
-  function openInitialSelection() {
+  function updateResume() {
+    const id = Number(storage.getItem("chekhov-last-book"));
+    const book = state.catalog.find(item => item.id===id && item.available);
+    const resume = $("#resumeBook");
+    resume.hidden = !book;
+    if (book) {
+      resume.textContent = "Продолжить: " + book.title;
+      resume.onclick = () => openReader(book.id);
+    }
+  }
+
+  function editionDate() {
+    const local = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Moscow", year:"numeric", month:"2-digit",
+      day:"2-digit", hour:"2-digit", hourCycle:"h23"}).formatToParts(new Date());
+    const clock = Object.fromEntries(local.map(({type,value}) => [type,value]));
+    const date = Date.UTC(+clock.year,+clock.month-1,+clock.day-(+clock.hour<10 ? 1 : 0));
+    return new Date(date).toISOString().slice(0,10);
+  }
+
+  function openInitialSelection(calendar) {
     const query = new URLSearchParams(location.search);
     const bridgeData = new URLSearchParams(location.hash.slice(1)).get("WebAppData");
     const startParam = max?.initDataUnsafe?.start_param || query.get("WebAppStartParam") || new URLSearchParams(bridgeData || "").get("start_param") || "";
+    const day = editionDate();
+    const daily = calendar.find(entry => entry.date===day) ||
+      (calendar.length && day<calendar[0].date ? calendar[0] : calendar.at(-1));
+    if (daily) {
+      const todayButton = $("#todayBook");
+      todayButton.hidden = false;
+      todayButton.onclick = () => openReader(daily.id);
+      if (startParam==="today") { openReader(daily.id); return; }
+    } else if (startParam==="today") {
+      notify("Рассказ дня пока недоступен. Выберите текст в каталоге.");
+    }
     const bookId = query.get("book") || (startParam.startsWith("book_") ? startParam.slice(5) : "");
     if (state.catalog.some(item => item.available && item.id === Number(bookId))) {
       openReader(bookId);
@@ -184,15 +221,18 @@
     if (Object.hasOwn(categoryNames, section)) setFilter(section);
   }
 
+  const calendarRequest = fetch("data/daily-calendar.json", {cache:"no-cache"})
+    .then(response => response.ok ? response.json() : []).catch(() => []);
   fetch("data/catalog.json?v=2").then(response => {
     if (!response.ok) throw new Error("Каталог недоступен");
     return response.json();
-  }).then(data => {
+  }).then(async data => {
     state.catalog = data;
     counts();
     makePeriods();
     render();
-    openInitialSelection();
+    updateResume();
+    openInitialSelection(await calendarRequest);
   }).catch(() => {
     $("#resultNote").textContent = "Каталог не загрузился. Обновите страницу через минуту.";
   });

@@ -3,7 +3,7 @@ import os
 import ssl
 import sys
 from pathlib import Path
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
@@ -12,20 +12,24 @@ from zoneinfo import ZoneInfo
 root = Path(__file__).resolve().parents[1]
 max_tls = ssl.create_default_context(cafile=str(root / "editorial/max-api-ca.pem"))
 catalog = {item["id"]: item for item in json.loads((root / "docs/data/catalog.json").read_text(encoding="utf-8"))}
-queue = json.loads((root / "editorial/chekhov.json").read_text(encoding="utf-8"))
+queue = json.loads((root / "docs/data/daily-calendar.json").read_text(encoding="utf-8"))
+moscow = ZoneInfo("Europe/Moscow")
 bot = "se1000000160_bot"
 chat = -82019031606621
 
-def button(book_id):
-    return {"type":"inline_keyboard", "payload":{"buttons":[[
-        {"type":"open_app", "text":"Читать в MAX", "web_app":bot, "payload":f"book_{book_id}"}
-    ]]}}
+def app_button(text, payload):
+    return {"type":"open_app", "text":text, "web_app":bot, "payload":payload}
 
-def post(book_id, teaser):
-    book = catalog[book_id]
+def keyboard(*buttons):
+    return {"type":"inline_keyboard", "payload":{"buttons":[list(buttons)]}}
+
+def post(entry):
+    book = catalog[entry["id"]]
     assert book["available"] and (root / "docs" / book["textPath"]).is_file()
-    return {"text":f"Произведение дня\n«{book['title']}»\n\n{teaser}",
-            "attachments":[button(book_id)], "disable_link_preview":True}
+    teaser = '«'+entry["teaser"]+'»' if entry["excerpt"] else entry["teaser"]
+    return {"text":f"Произведение дня\n«{book['title']}» · ≈ {entry['minutes']} мин\n\n{teaser}",
+            "attachments":[keyboard(app_button("Читать в MAX",f"book_{book['id']}"))],
+            "disable_link_preview":True}
 
 def api(method, path, body=None, **params):
     url = "https://platform-api2.max.ru" + path
@@ -41,37 +45,64 @@ def api(method, path, body=None, **params):
     except URLError:
         raise SystemExit(f"MAX {method} {path}: не удалось установить соединение") from None
 
+def button_payloads(message):
+    return {button.get("payload")
+            for attachment in message.get("body",{}).get("attachments") or []
+            if attachment["type"]=="inline_keyboard"
+            for row in attachment["payload"]["buttons"]
+            for button in row if button.get("type")=="open_app"}
+
+def update_pin():
+    path=f"/chats/{chat}/pin"
+    message=api("GET",path).get("message") or {}
+    body=message.get("body",{})
+    required={"today","chekhov"}
+    if button_payloads(message)==required:
+        print("Две кнопки уже установлены.")
+        return
+    if button_payloads(message)!={"chekhov"} or not (body.get("text") or "").startswith("Чехов в деталях"):
+        raise SystemExit("Текущий закреп не совпадает с навигационным постом. Изменений нет.")
+    mid=body["mid"]
+    updated=api("PUT","/messages",
+        {"text":"Чехов в деталях\n\nНачните с рассказа дня или выберите произведение в каталоге.",
+         "attachments":[keyboard(app_button("Рассказ дня","today"),app_button("Весь каталог","chekhov"))],
+         "disable_link_preview":True},message_id=mid)
+    if not updated.get("success"):
+        raise SystemExit("MAX не подтвердил редактирование закрепа.")
+    verified=api("GET",path).get("message") or {}
+    if verified.get("body",{}).get("mid")!=mid or button_payloads(verified)!=required:
+        raise SystemExit("MAX не подтвердил обе кнопки в закрепе.")
+    print("Закреп обновлён:",mid)
+
 if __name__ == "__main__":
-    posts = {book_id: post(book_id,teaser) for book_id,teaser in queue}
-    if len(posts)!=len(queue):
-        raise SystemExit("Повтор в редакционной очереди")
+    posts = {date.fromisoformat(entry["date"]): post(entry) for entry in queue}
+    days=sorted(posts)
+    assert len(posts)==len(queue)==len({row["id"] for row in queue})
+    assert all(b-a==timedelta(days=1) for a,b in zip(days,days[1:]))
     if not os.environ.get("MAX_BOT_TOKEN"):
         print(f"Проверено {len(posts)} тизеров. Публикация ожидает секрет MAX_BOT_TOKEN.")
         raise SystemExit(0)
     assert api("GET","/me")["username"] == bot
     channel = api("GET",f"/chats/{chat}")
     assert channel["type"]=="channel" and channel["title"]=="Чехов в деталях | Читальня"
+    if "--update-pin" in sys.argv:
+        update_pin()
+        raise SystemExit(0)
     if "--check" in sys.argv:
         assert api("GET",f"/chats/{chat}/pin").get("message")
         print(f"MAX подтвердил бота, канал и закреп. В очереди {len(posts)} выпусков.")
         raise SystemExit(0)
-    today = datetime.now(ZoneInfo("Europe/Moscow")).date()
-    history = api("GET","/messages",chat_id=chat,count=100)["messages"]
-    sent = set()
+    now = datetime.now(moscow)
+    today = now.date()
+    if today not in posts or now.hour<10:
+        print("На текущее время нет выпуска.")
+        raise SystemExit(0)
+    history = api("GET","/messages",chat_id=chat,count=20)["messages"]
     for msg in history:
         if not (msg.get("body",{}).get("text") or "").startswith("Произведение дня\n"):
             continue
-        if datetime.fromtimestamp(msg["timestamp"]/1000,ZoneInfo("Europe/Moscow")).date()==today:
+        if datetime.fromtimestamp(msg["timestamp"]/1000,moscow).date()==today:
             print("Сегодня уже есть публикация.")
             raise SystemExit(0)
-        for attachment in msg["body"].get("attachments") or []:
-            if attachment["type"]=="inline_keyboard":
-                for row in attachment["payload"]["buttons"]:
-                    sent.update(b.get("payload") for b in row if b.get("type")=="open_app")
-    for book_id,payload in posts.items():
-        if f"book_{book_id}" not in sent:
-            msg = api("POST","/messages",payload,chat_id=chat)["message"]
-            print("Опубликовано:",msg["body"]["mid"])
-            break
-    else:
-        print("Редакционная очередь завершена.")
+    msg = api("POST","/messages",posts[today],chat_id=chat)["message"]
+    print("Опубликовано:",msg["body"]["mid"])

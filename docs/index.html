@@ -7,9 +7,9 @@
   <meta name="description" content="Читательская библиотека произведений и писем Антона Павловича Чехова.">
   <title>Чехов в деталях — читальня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232b5146'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='38' fill='%23f5f2ea' font-family='Georgia'%3EЧ%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
   <script async id="max-bridge" src="https://st.max.ru/js/max-web-app.js"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <div class="page-shell">
@@ -32,7 +32,11 @@
           <p class="eyebrow">Библиотека Антона Павловича Чехова</p>
           <h1>Чехов в деталях</h1>
           <p class="intro">Рассказы, повести, пьесы и письма Антона Чехова.</p>
-          <a class="jump-link" href="#navigation">Выбрать произведение <span aria-hidden="true">↓</span></a>
+          <div class="welcome-actions">
+            <button type="button" class="jump-link" id="todayBook" hidden>Рассказ дня</button>
+            <button type="button" class="jump-link" id="resumeBook" hidden></button>
+            <a class="jump-link" href="#navigation">К каталогу <span aria-hidden="true">↓</span></a>
+          </div>
         </div>
         <div class="welcome-art" aria-hidden="true">
           <img class="chekhov-portrait" src="chekhov.jpg" alt="" width="500" height="772">
@@ -44,6 +48,7 @@
           <p class="eyebrow">Собрание в одном месте</p>
           <h2>Выберите раздел</h2>
           <p>Тексты открываются прямо в читальне.</p>
+          <button type="button" class="quicklink" data-filter="short"><span class="ql-icon" aria-hidden="true">◷</span><span>На 5–10 минут</span><b id="countShort">—</b></button>
         </div>
         <div class="nav-shelf">
           <h3>Художественные произведения</h3>
