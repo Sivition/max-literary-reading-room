@@ -1,0 +1,12 @@
+{
+  "name": "Литературная читальня",
+  "description": "Читайте русскую классику в MAX. Выберите произведение в каталоге автора. Читальня запомнит место, где вы остановились.",
+  "avatar": "docs/bot.png",
+  "mini_app_url": "https://sivition.github.io/max-literary-reading-room/",
+  "authors": {
+    "chekhov": {
+      "channel_title": "Антон Чехов | Читальня",
+      "channel_avatar": "docs/channel.png"
+    }
+  }
+}
