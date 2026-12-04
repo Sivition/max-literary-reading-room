@@ -1,0 +1,19 @@
+name: Чехов в деталях
+on:
+  schedule:
+    - cron: "0 7 * * *"
+permissions:
+  contents: read
+concurrency: chekhov-max-daily
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Опубликовать произведение дня
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: python3 editorial/daily.py
