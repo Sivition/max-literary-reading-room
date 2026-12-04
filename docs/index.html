@@ -3,33 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#193f39">
-  <meta name="referrer" content="no-referrer">
-  <title>Литературная читальня</title>
-  <link rel="icon" href="channel.png">
-  <link rel="stylesheet" href="styles.css">
-  <script defer src="library.js"></script>
-  <script defer src="app.js"></script>
+  <meta name="theme-color" content="#f5f2ea">
+  <meta name="description" content="Читательская библиотека произведений и писем Антона Павловича Чехова.">
+  <title>Чехов — библиотека</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232b5146'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='38' fill='%23f5f2ea' font-family='Georgia'%3EЧ%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="https://st.max.ru/js/max-web-app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
-  <main>
-    <header><img src="channel.png" alt="" width="58" height="58"><span>Литературная читальня</span><button id="theme" aria-label="Сменить тему">Тема</button></header>
-    <section id="shelf">
-      <h1 id="author"></h1><p id="subtitle"></p>
-      <label id="switcher" hidden>Автор <select id="authors"></select></label>
-      <div class="filters">
-        <input id="search" type="search" placeholder="Поиск по названию" aria-label="Поиск по названию">
-        <select id="genre" aria-label="Жанр"><option value="">Все жанры</option></select>
-        <label><input id="only-favorites" type="checkbox"> Избранное</label>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="На главную">
+        <span class="brand-mark">Ч</span>
+        <span><strong>Чехов</strong><small>читательская библиотека</small></span>
+      </a>
+      <label class="searchbox">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="Поиск" autocomplete="off" aria-label="Поиск по каталогу">
+        <kbd>/</kbd>
+      </label>
+      <button id="savedToggle" class="icon-button" type="button" aria-label="Закладки" title="Закладки">♡</button>
+    </header>
+
+    <main>
+      <section class="welcome" id="welcome">
+        <div class="welcome-copy">
+          <p class="eyebrow">Библиотека Антона Павловича Чехова</p>
+          <h1>Читайте в своём ритме</h1>
+          <p class="intro">Рассказы, повести, пьесы и письма Антона Чехова.</p>
+          <a class="jump-link" href="#navigation">К разделам <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="welcome-art" aria-hidden="true">
+          <div class="sun"></div><div class="book book-back"></div><div class="book book-front"><span>Ч</span></div>
+          <div class="art-caption">слово<br>остаётся</div>
+        </div>
+      </section>
+
+      <section class="library-navigation" id="navigation" aria-label="Навигация по библиотеке">
+        <div class="navigation-heading">
+          <p class="eyebrow">Собрание в одном месте</p>
+          <h2>Выберите раздел</h2>
+          <p>Тексты открываются прямо в читальне.</p>
+        </div>
+        <div class="nav-shelf">
+          <h3>Художественные произведения</h3>
+          <div class="quicklinks">
+            <button class="quicklink active" data-filter="all" type="button"><span class="ql-icon">▤</span><span>Всё собрание</span><b id="countAll">—</b></button>
+            <button class="quicklink" data-filter="stories" type="button"><span class="ql-icon">❧</span><span>Рассказы и юморески</span><b id="countStories">—</b></button>
+            <button class="quicklink" data-filter="novellas" type="button"><span class="ql-icon">▤</span><span>Повести</span><b id="countNovellas">—</b></button>
+            <button class="quicklink" data-filter="plays" type="button"><span class="ql-icon">◉</span><span>Пьесы</span><b id="countPlays">—</b></button>
+          </div>
+        </div>
+        <div class="nav-shelf">
+          <h3>Письма и документальная проза</h3>
+          <div class="quicklinks">
+            <button class="quicklink" data-filter="letters" type="button"><span class="ql-icon">✉</span><span>Письма и дневники</span><b id="countLetters">—</b></button>
+            <button class="quicklink" data-filter="articles" type="button"><span class="ql-icon">§</span><span>Статьи и заметки</span><b id="countArticles">—</b></button>
+            <button class="quicklink" data-filter="travel" type="button"><span class="ql-icon">⌁</span><span>Путевые очерки</span><b id="countTravel">—</b></button>
+            <button class="quicklink" data-filter="materials" type="button"><span class="ql-icon">❖</span><span>Другие материалы</span><b id="countMaterials">—</b></button>
+          </div>
+        </div>
+        <div class="nav-shelf">
+          <h3>Слушать и перечитывать</h3>
+          <div class="quicklinks">
+            <button class="quicklink" data-filter="quotes" type="button"><span class="ql-icon">“ ”</span><span>Цитаты и записи</span><b id="countQuotes">—</b></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="catalog-section" id="catalog">
+        <div class="catalog-heading">
+          <div>
+            <p class="eyebrow" id="catalogEyebrow">Исследуйте собрание</p>
+            <h2 id="catalogTitle">Каталог</h2>
+          </div>
+          <div class="sort-wrap">
+            <label for="sortSelect">Сортировка</label>
+            <select id="sortSelect"><option value="title">По названию</option><option value="year">По периоду</option></select>
+          </div>
+        </div>
+        <div class="period-row" id="periodRow" aria-label="Периоды рассказов"></div>
+        <div class="result-note" id="resultNote" aria-live="polite"></div>
+        <div class="book-grid" id="bookGrid" aria-live="polite"></div>
+        <button class="load-more" id="loadMore" type="button" hidden>Показать ещё</button>
+        <div class="empty-state" id="emptyState" hidden>
+          <span>⌕</span><h3>Ничего не нашлось</h3><p>Попробуйте изменить запрос или выбрать другой раздел.</p>
+        </div>
+      </section>
+
+      <section class="shelf-note">
+        <span class="note-icon">✦</span>
+        <p><strong>Читать можно здесь.</strong> Выберите произведение — полный текст откроется в этом окне.</p>
+      </section>
+    </main>
+
+    <footer><span>А. П. Чехов</span><span>Бережно собранная читальня</span></footer>
+  </div>
+
+  <dialog id="reader" class="reader-dialog" aria-label="Чтение произведения">
+    <div class="reader-top">
+      <button id="closeReader" class="back-button" type="button"><span aria-hidden="true">←</span> Каталог</button>
+      <div class="reader-tools">
+        <button id="fontDown" class="tool-button" type="button" aria-label="Уменьшить шрифт">A−</button>
+        <button id="fontUp" class="tool-button" type="button" aria-label="Увеличить шрифт">A+</button>
+        <button id="bookmarkButton" class="tool-button" type="button" aria-label="Добавить в закладки">♡</button>
+        <button id="downloadButton" class="tool-button download-button" type="button">Скачать текст</button>
       </div>
-      <div id="catalog" aria-live="polite"></div>
-    </section>
-    <article id="reader" hidden>
-      <nav><button id="back">← Каталог</button><button id="font">Размер букв</button></nav>
-      <p id="meta"></p><h1 id="title" tabindex="-1"></h1>
-      <div id="pages"></div>
-      <footer><span>Текст по источнику </span><a id="source" target="_blank" rel="noopener noreferrer"></a></footer>
+    </div>
+    <article class="reader-content">
+      <p class="eyebrow" id="readerMeta">Читальня Чехова</p>
+      <h1 id="readerTitle">Загрузка…</h1>
+      <p class="reader-byline" id="readerByline"></p>
+      <div class="reader-rule"><span>✦</span></div>
+      <div id="readerBody" class="reader-body" aria-live="polite"></div>
+      <nav class="reader-pagination"><button id="prevBook" type="button">← Предыдущее</button><button id="nextBook" type="button">Следующее →</button></nav>
     </article>
-    <noscript>Для чтения включите JavaScript.</noscript>
-  </main>
-</body></html>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

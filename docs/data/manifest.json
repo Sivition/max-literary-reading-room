@@ -1,0 +1,13 @@
+{
+  "catalogEntries": 621,
+  "readableEntries": 620,
+  "textFiles": 620,
+  "textCharacters": 17368202,
+  "fallbackExtractedEntries": 32,
+  "emptyEntries": [],
+  "withheldEntries": [
+    7
+  ],
+  "duplicateTitleGroups": 10,
+  "databaseFile": "Библиотека_Чехова.sqlite"
+}
