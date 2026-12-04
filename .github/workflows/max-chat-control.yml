@@ -1,0 +1,23 @@
+name: MAX chat control
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'editorial/max-command.json'
+permissions:
+  contents: read
+concurrency:
+  group: chekhov-max-daily
+  cancel-in-progress: false
+jobs:
+  command:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run validated channel command
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: python3 editorial/max_control.py
