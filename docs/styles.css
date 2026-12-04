@@ -87,3 +87,5 @@ button:focus-visible, a:focus-visible, .searchbox:focus-within {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
+.welcome-art .chekhov-portrait { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 25%; }
+.welcome-art:has(.chekhov-portrait) { overflow:hidden; min-height:180px; border-radius:14px; }

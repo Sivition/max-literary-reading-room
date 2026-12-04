@@ -1,12 +1,23 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const categoryNames = {all:"Всё собрание",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",audio:"Аудиозаписи",quotes:"Цитаты и записи"};
-  const state = {catalog:[],filter:"all",period:"all",query:"",savedOnly:false,limit:36,sort:"title",texts:{},currentId:null,fontSize:Number(localStorage.getItem("chekhov-font-size"))||20};
-  const max = window.WebApp;
+  const memory = new Map();
+  const storage = {
+    getItem(key) { try { return window.localStorage.getItem(key); } catch { return memory.get(key) ?? null; } },
+    setItem(key,value) { try { window.localStorage.setItem(key,value); } catch { memory.set(key,value); } }
+  };
+  const state = {catalog:[],filter:"all",period:"all",query:"",savedOnly:false,limit:36,sort:"title",texts:{},currentId:null,fontSize:Number(storage.getItem("chekhov-font-size"))||20};
+  let max = window.WebApp;
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
   prefersDark.addEventListener("change", applyTheme);
-  max?.ready?.();
-  max?.BackButton?.onClick?.(closeReader);
+  function connectMax() {
+    max = window.WebApp;
+    max?.ready?.();
+    max?.BackButton?.onClick?.(closeReader);
+    if ($("#reader").open) max?.BackButton?.show?.();
+  }
+  if (max) connectMax();
+  else $("#max-bridge").addEventListener("load", connectMax, {once:true});
   const quoteCards = [
     {text:"Краткость — сестра таланта.", source:"Из письма", workId:3, workTitle:"Письма"},
     {text:"Какое наслаждение уважать людей! Когда я вижу книги, мне нет дела до того, как авторы любили, играли в карты, я вижу только их изумительные дела.", source:"Записные книжки", workId:2, workTitle:"Записные книжки. Дневники"},
@@ -37,8 +48,8 @@
     $("#countQuotes").textContent = quoteCards.length;
   }
 
-  function savedIds() { try { return new Set(JSON.parse(localStorage.getItem("chekhov-saved")||"[]")); } catch { return new Set(); } }
-  function persistSaved(ids) { localStorage.setItem("chekhov-saved",JSON.stringify([...ids])); }
+  function savedIds() { try { return new Set(JSON.parse(storage.getItem("chekhov-saved")||"[]")); } catch { return new Set(); } }
+  function persistSaved(ids) { storage.setItem("chekhov-saved",JSON.stringify([...ids])); }
   function escapeText(text) { return String(text).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function typeFor(item) {
     if (item.category === "stories") return `Рассказ · ${item.period || "собрание"}`;
@@ -129,14 +140,14 @@
     const saved=savedIds().has(item.id);$("#bookmarkButton").classList.toggle("active",saved);$("#bookmarkButton").textContent=saved?"♥":"♡";
     const dialog=$("#reader");if(!dialog.open)dialog.showModal();
     max?.BackButton?.show?.();
-    localStorage.setItem("chekhov-last-book",String(item.id));
+    storage.setItem("chekhov-last-book",String(item.id));
     try {
       const body=await loadText(item);
       if(state.currentId!==item.id)return;
       $("#readerBody").textContent=body||"Для этой записи не найден читательский текст.";
       $("#readerBody").classList.remove("loading");$("#readerBody").style.fontSize=`${state.fontSize}px`;
       $("#downloadButton").disabled=!body;
-      const pos=Number(localStorage.getItem(`chekhov-progress-${item.id}`))||0;
+      const pos=Number(storage.getItem(`chekhov-progress-${item.id}`))||0;
       if(pos>0)setTimeout(()=>dialog.scrollTop=pos,0);
       const current=filtered(),idx=current.findIndex(x=>x.id===item.id);
       $("#prevBook").disabled=idx<=0;$("#nextBook").disabled=idx<0||idx>=current.length-1;
@@ -153,16 +164,17 @@
   $("#loadMore").addEventListener("click",()=>{state.limit+=36;render();});
   $("#savedToggle").addEventListener("click",e=>{state.savedOnly=!state.savedOnly;state.filter="all";state.period="all";state.limit=36;e.currentTarget.classList.toggle("active",state.savedOnly);document.querySelectorAll(".quicklink[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="all"&&!state.savedOnly));makePeriods();render();document.querySelector("#catalog").scrollIntoView({behavior:"smooth"});});
   $("#closeReader").addEventListener("click",closeReader);$("#bookmarkButton").addEventListener("click",toggleBookmark);$("#downloadButton").addEventListener("click",downloadCurrent);
-  $("#fontDown").addEventListener("click",()=>{state.fontSize=Math.max(16,state.fontSize-1);localStorage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;});
-  $("#fontUp").addEventListener("click",()=>{state.fontSize=Math.min(28,state.fontSize+1);localStorage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;});
+  $("#fontDown").addEventListener("click",()=>{state.fontSize=Math.max(16,state.fontSize-1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;});
+  $("#fontUp").addEventListener("click",()=>{state.fontSize=Math.min(28,state.fontSize+1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;});
   $("#reader").addEventListener("close",()=>{max?.BackButton?.hide?.();});
-  $("#reader").addEventListener("scroll",()=>{if(state.currentId) localStorage.setItem(`chekhov-progress-${state.currentId}`,String($("#reader").scrollTop));},{passive:true});
+  $("#reader").addEventListener("scroll",()=>{if(state.currentId) storage.setItem(`chekhov-progress-${state.currentId}`,String($("#reader").scrollTop));},{passive:true});
   $("#prevBook").addEventListener("click",()=>stepBook(-1));$("#nextBook").addEventListener("click",()=>stepBook(1));
   function stepBook(delta){const list=filtered(),idx=list.findIndex(x=>x.id===state.currentId),next=list[idx+delta];if(next)openReader(next.id);}
   document.addEventListener("keydown",e=>{if(e.key==="/"&&!$("#reader").open&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$("#search").focus();}if(e.key==="Escape"&&$("#reader").open)closeReader();});
   function openInitialSelection() {
     const query = new URLSearchParams(location.search);
-    const startParam = max?.initDataUnsafe?.start_param || query.get("WebAppStartParam") || "";
+    const bridgeData = new URLSearchParams(location.hash.slice(1)).get("WebAppData");
+    const startParam = max?.initDataUnsafe?.start_param || query.get("WebAppStartParam") || new URLSearchParams(bridgeData || "").get("start_param") || "";
     const bookId = query.get("book") || (startParam.startsWith("book_") ? startParam.slice(5) : "");
     if (state.catalog.some(item => item.available && item.id === Number(bookId))) {
       openReader(bookId);

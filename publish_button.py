@@ -30,7 +30,7 @@ def check_button(message):
     for a in message.get("body",{}).get("attachments") or []:
         if a["type"] == "inline_keyboard":
             for row in a["payload"]["buttons"]:
-                if any(b.get("type")=="open_app" and b.get("text")=="Читать"
+                if any(b.get("type")=="open_app" and b.get("text") in ("Читать","Читать в MAX")
                        and b.get("payload")==args.author
                        and (b.get("web_app") in (args.bot, "https://max.ru/"+args.bot)
                             or b.get("contact_id")==bot["user_id"]) for b in row):
@@ -70,9 +70,10 @@ else:
 print("Канал:",args.channel_title,"Кнопка: Читать, Mini App:",link)
 if not args.publish: raise SystemExit(0)
 if not mid:
-    payload = {"text":args.author_name+" | Читальня\n\nВыберите произведение и читайте прямо в MAX.",
+    payload = {"text":"Чехов в деталях\n\nРассказы, пьесы и письма Антона Чехова. Выберите произведение, чтобы открыть полный текст.",
+        "disable_link_preview":True,
         "attachments":[{"type":"inline_keyboard","payload":{"buttons":[[
-            {"type":"open_app","text":"Читать","web_app":args.bot,"payload":args.author}]]}}]}
+            {"type":"open_app","text":"Читать в MAX","web_app":args.bot,"payload":args.author}]]}}]}
     sent = api("POST","/messages",params={"chat_id":args.chat},json=payload)["message"]
     mid = sent["body"]["mid"]
     print("Пост:",mid)
