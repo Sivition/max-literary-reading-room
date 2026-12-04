@@ -1,5 +1,7 @@
 import json
 import os
+import ssl
+import sys
 from pathlib import Path
 from datetime import datetime
 from urllib.parse import urlencode
@@ -8,6 +10,7 @@ from urllib.error import HTTPError, URLError
 from zoneinfo import ZoneInfo
 
 root = Path(__file__).resolve().parents[1]
+max_tls = ssl.create_default_context(cafile=str(root / "editorial/max-api-ca.pem"))
 catalog = {item["id"]: item for item in json.loads((root / "docs/data/catalog.json").read_text(encoding="utf-8"))}
 queue = json.loads((root / "editorial/chekhov.json").read_text(encoding="utf-8"))
 bot = "se1000000160_bot"
@@ -31,7 +34,7 @@ def api(method, path, body=None, **params):
     req = Request(url, method=method, data=json.dumps(body).encode("utf-8") if body else None,
                   headers={"Authorization":os.environ["MAX_BOT_TOKEN"], "Content-Type":"application/json"})
     try:
-        with urlopen(req, timeout=20) as response:
+        with urlopen(req, timeout=20, context=max_tls) as response:
             return json.load(response)
     except HTTPError as exc:
         raise SystemExit(f"MAX {method} {path}: HTTP {exc.code}") from None
@@ -48,6 +51,10 @@ if __name__ == "__main__":
     assert api("GET","/me")["username"] == bot
     channel = api("GET",f"/chats/{chat}")
     assert channel["type"]=="channel" and channel["title"]=="Чехов в деталях | Читальня"
+    if "--check" in sys.argv:
+        assert api("GET",f"/chats/{chat}/pin").get("message")
+        print(f"MAX подтвердил бота, канал и закреп. В очереди {len(posts)} выпусков.")
+        raise SystemExit(0)
     today = datetime.now(ZoneInfo("Europe/Moscow")).date()
     history = api("GET","/messages",chat_id=chat,count=100)["messages"]
     sent = set()

@@ -29,7 +29,15 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.install_read_button
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          REQUESTS_CA_BUNDLE: ${{ github.workspace }}/editorial/max-api-ca.pem
         run: |
           test -n "$MAX_BOT_TOKEN" || { echo "Добавьте секрет MAX_BOT_TOKEN."; exit 1; }
           python3 -m pip install requests
           python3 publish_button.py --chat -82019031606621 --channel-title 'Чехов в деталях | Читальня' --author chekhov --author-name 'Антон Чехов' --bot se1000000160_bot --replace-link-post --publish
+      - name: Проверить подключение без публикации
+        if: github.event_name == 'workflow_dispatch' && !inputs.install_read_button
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: |
+          test -n "$MAX_BOT_TOKEN" || { echo "Добавьте секрет MAX_BOT_TOKEN."; exit 1; }
+          python3 editorial/daily.py --check
