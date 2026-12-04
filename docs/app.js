@@ -2,6 +2,7 @@
   const $ = (selector) => document.querySelector(selector);
   const categoryNames = {all:"Всё собрание",short:"На 5–10 минут",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",quotes:"Цитаты и записи"};
   const recentSpecials = [{date:"2026-12-04",id:373,minutes:7}];
+  const firstWeekend = [373,330,327];
   const curatedNext = {
     373:[330,"Ещё одна комедия, где герои сами усложняют простую задачу."],
     80:[103,"Ещё один рассказ о том, что чин делает с обычным разговором."],
@@ -293,11 +294,43 @@
     $("#recentEditions").hidden = !list.children.length;
   }
 
+  function renderWeekend(calendar, day) {
+    const date = new Date(day+"T12:00:00Z");
+    date.setUTCDate(date.getUTCDate()-date.getUTCDay());
+    const weekEnd = date.toISOString().slice(0,10);
+    date.setUTCDate(date.getUTCDate()-6);
+    const weekStart = date.toISOString().slice(0,10);
+    const readingPool = [...calendar, ...recentSpecials]
+      .filter(entry => entry.date>=weekStart && entry.date<=weekEnd && entry.minutes<=15)
+      .sort((a,b) => b.date.localeCompare(a.date));
+    const selected = readingPool.length>=3 ? readingPool.slice(0,3).map(entry => entry.id) : firstWeekend;
+    const books = selected.map(id => state.catalog.find(book => book.available && book.id===id)).filter(Boolean);
+    const list = $("#weekendList");
+    list.replaceChildren();
+    for (const book of books) {
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      const title = document.createElement("strong");
+      title.textContent = book.title;
+      const duration = document.createElement("span");
+      duration.textContent = "≈ " + minutesFor(book) + " мин";
+      button.append(title,duration);
+      button.onclick = () => openReader(book.id);
+      row.append(button);
+      list.append(row);
+    }
+    const duration = books.reduce((total,book) => total+minutesFor(book),0);
+    $("#weekendTotal").textContent = "Три рассказа · около " + duration + " мин";
+    $("#weekendShelf").hidden = books.length!==3;
+  }
+
   function openInitialSelection(calendar) {
     const query = new URLSearchParams(location.search);
     const bridgeData = new URLSearchParams(location.hash.slice(1)).get("WebAppData");
     const startParam = max?.initDataUnsafe?.start_param || query.get("WebAppStartParam") || new URLSearchParams(bridgeData || "").get("start_param") || "";
     const day = editionDate();
+    renderWeekend(calendar, day);
     renderRecent(calendar, day);
     const daily = calendar.find(entry => entry.date===day) ||
       (calendar.length && day<calendar[0].date ? calendar[0] : calendar.at(-1));

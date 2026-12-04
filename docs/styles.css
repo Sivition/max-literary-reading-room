@@ -89,6 +89,15 @@ body{background:var(--paper)}
 .reader-more { margin:2rem auto 0; padding:1.05rem 1.2rem; background:var(--paper2); border:1px solid var(--line); border-radius:12px; }
 .reader-more button { padding:0; border:0; background:transparent; color:var(--green); font:600 1.08rem/1.35 var(--serif); text-align:left; cursor:pointer; }
 .reader-more p { margin:.6rem 0 0; color:var(--muted); font-size:.83rem; line-height:1.45; }
+.weekend-shelf { margin:18px 0; padding:16px 18px; background:var(--hero); border:1px solid var(--hero-line); border-radius:15px; }
+.weekend-heading { display:flex; flex-wrap:wrap; gap:.3rem 1rem; align-items:baseline; margin-bottom:.75rem; }
+.weekend-heading h2 { margin:0; font:500 1.35rem var(--serif); }
+.weekend-heading p { margin:0; color:var(--muted); font-size:.8rem; }
+.weekend-shelf ul { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:0; margin:0; list-style:none; }
+.weekend-shelf button { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; justify-content:space-between; width:100%; height:100%; padding:11px 12px; background:var(--paper2); border:1px solid var(--line); border-radius:9px; color:var(--ink); text-align:left; cursor:pointer; }
+.weekend-shelf strong { font:600 1rem var(--serif); overflow-wrap:anywhere; }
+.weekend-shelf button span { color:var(--muted); font-size:.72rem; white-space:nowrap; }
+@media (max-width:530px) { .weekend-shelf ul { grid-template-columns:1fr; gap:6px; } }
 html:has(#reader[open]), body:has(#reader[open]) {
   overflow: hidden;
   overscroll-behavior: none;
