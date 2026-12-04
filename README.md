@@ -21,3 +21,7 @@
 Редакторский скрипт `editorial/clean_headings.py` проверяет начала всех читательских файлов и отделяет дубли заголовков от оригинального текста. У «Пересолил» восстановлены подлинные абзацы по [изданию ФЭБ](https://feb-web.ru/feb/chekhov/texts/sp0/sp4/sp4-213-.htm?cmd=p). Для плоских текстов прозы читалка делит длинные блоки по границам предложений без изменения исходных слов.
 
 [Регламент проекта](https://github.com/Sivition/agatha-christie-reader/blob/main/docs/reading-room-standard/IMPLEMENTATION_ROADMAP.md) · [Подключение Mini App](https://dev.max.ru/docs/webapps/introduction) · [Создание бота](https://dev.max.ru/docs/chatbots/bots-create/create) · [Создание каналов](https://dev.max.ru/docs/channels/create) · [Закрепление](https://dev.max.ru/docs-api/methods/PUT/chats/-chatId-/pin)
+
+## Управление из обычного чата ChatGPT
+
+[Инструкция по управлению MAX через GitHub Actions](MAX_CHAT_CONTROL.md). Команды check, list, publish и edit передаются через `editorial/max-command.json` без Work/Codex и без передачи токена в чат. Сначала выполнить check/list; публикации и редактирование — только по заданию пользователя.
