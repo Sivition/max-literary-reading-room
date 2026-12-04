@@ -12,4 +12,10 @@
 
 Для нового автора добавьте каталог и маршрутизацию по отдельному ключу в точке входа Mini App. Привяжите кнопку нового канала к тому же боту с соответствующим параметром. Избранное и положение в тексте Чехова сохраняются на устройстве.
 
+## Утренние публикации
+
+Очередь первых 14 выпусков находится в `editorial/chekhov.json`. GitHub Actions запускает публикацию в 07:00 UTC, то есть в 10:00 МСК. Каждый выпуск открывает отдельный текст с параметром `book_<id>`. Чтобы подключить отправку и установку закрепа, владелец добавляет токен бота в секрет репозитория `MAX_BOT_TOKEN`. Задание «Чехов в деталях» позволяет установить закреп вручную через Run workflow.
+
+Исторический портрет в оформлении датирован 1898 годом. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1898._Антон_Чехов.jpg).
+
 [Регламент проекта](https://github.com/Sivition/agatha-christie-reader/blob/main/docs/reading-room-standard/IMPLEMENTATION_ROADMAP.md) · [Подключение Mini App](https://dev.max.ru/docs/webapps/introduction) · [Создание бота](https://dev.max.ru/docs/chatbots/bots-create/create) · [Создание каналов](https://dev.max.ru/docs/channels/create) · [Закрепление](https://dev.max.ru/docs-api/methods/PUT/chats/-chatId-/pin)
