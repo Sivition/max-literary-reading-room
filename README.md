@@ -18,4 +18,6 @@
 
 Исторический портрет в оформлении датирован 1898 годом. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1898._Антон_Чехов.jpg).
 
+Редакторский скрипт `editorial/clean_headings.py` проверяет начала всех читательских файлов и отделяет дубли заголовков от оригинального текста. У «Пересолил» восстановлены подлинные абзацы по [изданию ФЭБ](https://feb-web.ru/feb/chekhov/texts/sp0/sp4/sp4-213-.htm?cmd=p). Для плоских текстов прозы читалка делит длинные блоки по границам предложений без изменения исходных слов.
+
 [Регламент проекта](https://github.com/Sivition/agatha-christie-reader/blob/main/docs/reading-room-standard/IMPLEMENTATION_ROADMAP.md) · [Подключение Mini App](https://dev.max.ru/docs/webapps/introduction) · [Создание бота](https://dev.max.ru/docs/chatbots/bots-create/create) · [Создание каналов](https://dev.max.ru/docs/channels/create) · [Закрепление](https://dev.max.ru/docs-api/methods/PUT/chats/-chatId-/pin)

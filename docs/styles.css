@@ -79,6 +79,16 @@ body{background:var(--paper)}
 .shelf-note { background: var(--note); color: var(--muted); }
 .shelf-note strong { color: var(--ink); }
 .reader-top { background: var(--paper); }
+.reader-content { width:100%; max-width:42rem; padding-inline:clamp(20px,5vw,36px); }
+.reader-content h1 { text-wrap:balance; overflow-wrap:anywhere; }
+.reader-body { max-width:59ch; margin-inline:auto; line-height:1.72; hyphens:auto; }
+.reader-body p { margin:0 0 .95em; white-space:pre-wrap; }
+.reader-body .reader-dialogue { padding-inline-start:.85em; text-indent:-.85em; }
+@media (max-width:480px) {
+  .reader-content { padding-top:34px; padding-inline:20px; }
+  .reader-content h1 { font-size:clamp(28px,8vw,36px); }
+  .reader-rule { margin:23px 0; }
+}
 .icon-button.active, .tool-button.active { color: var(--filled-ink); }
 .sort-wrap select option { background: var(--paper2); color: var(--ink); }
 .audio-play { display: inline-grid; min-height: 38px; place-items: center; text-align: center; text-decoration: none; font-size: .75rem; }

@@ -127,13 +127,49 @@
   async function loadText(item) {
     if (!item.available) return null;
     if (state.texts[item.id]) return state.texts[item.id];
-    const response=await fetch(item.textPath);
+    const response=await fetch(item.textPath+"?edition=2");
     if(!response.ok)throw new Error("Не удалось загрузить книгу");
     const text=await response.text();
     state.texts[item.id]=text;
     const keys=Object.keys(state.texts).map(Number);
     while(keys.length>3) delete state.texts[keys.shift()];
     return text;
+  }
+
+  function readingBlocks(text, category) {
+    const existing = text.trim().split(/\r?\n[\t ]*\r?\n/);
+    if (existing.length>2 || !["stories","novellas"].includes(category)) return existing;
+    return existing.flatMap(block => {
+      if (block.length<520 || block.includes("\n")) return [block];
+      const sentences = typeof Intl.Segmenter === "function"
+        ? Array.from(new Intl.Segmenter("ru",{granularity:"sentence"}).segment(block), x=>x.segment)
+        : block.split(/(?<=[.!?…])\s+(?=[А-ЯЁ«—–-])/u);
+      const paragraphs = [];
+      let paragraph = "";
+      for (const sentence of sentences) {
+        const part = sentence.trim();
+        if (!part) continue;
+        if (paragraph && (paragraph.length>=430 || /^[—–-]\s/.test(part))) {
+          paragraphs.push(paragraph);
+          paragraph = "";
+        }
+        paragraph += (paragraph ? " " : "") + part;
+      }
+      if (paragraph) paragraphs.push(paragraph);
+      return paragraphs;
+    });
+  }
+
+  function renderBody(text,item) {
+    const body = $("#readerBody");
+    const fragment = document.createDocumentFragment();
+    for (const block of readingBlocks(text,item.category)) {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = block;
+      if (/^[—–-]\s/.test(block)) paragraph.className = "reader-dialogue";
+      fragment.append(paragraph);
+    }
+    body.replaceChildren(fragment);
   }
 
   async function openReader(id) {
@@ -151,11 +187,12 @@
     try {
       const body=await loadText(item);
       if(state.currentId!==item.id)return;
-      $("#readerBody").textContent=body||"Для этой записи не найден читательский текст.";
+      if (body) renderBody(body,item);
+      else $("#readerBody").textContent="Для этой записи не найден читательский текст.";
       $("#readerBody").classList.remove("loading");$("#readerBody").style.fontSize=`${state.fontSize}px`;
       $("#downloadButton").disabled=!body;
       const pos=Number(storage.getItem(`chekhov-progress-${item.id}`))||0;
-      if(pos>0)setTimeout(()=>dialog.scrollTop=pos,0);
+      dialog.scrollTop=pos;
       const current=filtered(),idx=current.findIndex(x=>x.id===item.id);
       $("#prevBook").disabled=idx<=0;$("#nextBook").disabled=idx<0||idx>=current.length-1;
     } catch(error){$("#readerBody").textContent="Не удалось загрузить текст. Проверьте соединение и попробуйте ещё раз.";$("#readerBody").classList.remove("loading");$("#downloadButton").disabled=true;}
@@ -163,7 +200,7 @@
 
   function closeReader(){const d=$("#reader");if(d.open)d.close();max?.BackButton?.hide?.();}
   function toggleBookmark(){if(!state.currentId)return;const ids=savedIds();if(ids.has(state.currentId))ids.delete(state.currentId);else ids.add(state.currentId);persistSaved(ids);const active=ids.has(state.currentId);$("#bookmarkButton").textContent=active?"♥":"♡";$("#bookmarkButton").classList.toggle("active",active);render();notify(active?"Добавлено в закладки":"Убрано из закладок");}
-  function downloadCurrent(){const item=state.catalog.find(x=>x.id===state.currentId);const body=$("#readerBody").textContent;if(!item||!body)return;if(max?.initData && max.downloadFile){max.downloadFile(new URL(item.textPath,location.href).href,`chekhov-${item.id}.txt`);return;}const file=new Blob([`${item.title}\n${item.author}\n\n${body}`],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download=`chekhov-${item.id}.txt`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notify("Текст подготовлен для скачивания");}
+  function downloadCurrent(){const item=state.catalog.find(x=>x.id===state.currentId);const body=state.texts[state.currentId];if(!item||!body)return;if(max?.initData && max.downloadFile){max.downloadFile(new URL(item.textPath+"?edition=2",location.href).href,`chekhov-${item.id}.txt`);return;}const file=new Blob([`${item.title}\n${item.author}\n\n${body}`],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download=`chekhov-${item.id}.txt`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notify("Текст подготовлен для скачивания");}
 
   document.querySelectorAll(".quicklink[data-filter]").forEach(b=>b.addEventListener("click",()=>setFilter(b.dataset.filter)));
   $("#search").addEventListener("input",e=>{state.query=e.target.value;state.limit=36;if(state.query&&["audio","quotes"].includes(state.filter))setFilter("all");else render();});
