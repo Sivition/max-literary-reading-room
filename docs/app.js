@@ -1,6 +1,15 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const categoryNames = {all:"Всё собрание",short:"На 5–10 минут",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",quotes:"Цитаты и записи"};
+  const recentSpecials = [{date:"2026-12-04",id:373,minutes:7}];
+  const curatedNext = {
+    373:[330,"Ещё одна комедия, где герои сами усложняют простую задачу."],
+    80:[103,"Ещё один рассказ о том, что чин делает с обычным разговором."],
+    330:[250,"Короткая комедия о том, как быстро меняется уверенность в собственной правоте."],
+    560:[496,"Ещё одна история о том, каково оказаться вдали от дома."],
+    602:[603,"Следующий рассказ «маленькой трилогии» Чехова."],
+    603:[604,"Заключительный рассказ «маленькой трилогии»."]
+  };
   const memory = new Map();
   const storage = {
     getItem(key) { try { return window.localStorage.getItem(key); } catch { return memory.get(key) ?? null; } },
@@ -172,10 +181,32 @@
     body.replaceChildren(fragment);
   }
 
+  function minutesFor(item) {
+    return Math.max(1, Math.round(item.chars / 1100));
+  }
+
+  function showNextRead(item) {
+    const [suggestedId, note] = curatedNext[item.id] || [];
+    const pool = state.catalog.filter(book =>
+      book.available && book.id!==item.id && shelfFor(book)===shelfFor(item));
+    const curated = pool.find(book => book.id===suggestedId);
+    const minutes = minutesFor(item);
+    const suggestion = curated || pool.reduce((best, book) =>
+      !best || Math.abs(minutesFor(book)-minutes)<Math.abs(minutesFor(best)-minutes) ? book : best, null);
+    const section = $("#readerMore");
+    section.hidden = !suggestion;
+    if (!suggestion) return;
+    const button = $("#readerSuggestion");
+    button.textContent = suggestion.title + " · ≈ " + minutesFor(suggestion) + " мин →";
+    button.onclick = () => openReader(suggestion.id);
+    $("#readerSuggestionNote").textContent = curated ? note : "Из того же раздела, близко по времени чтения.";
+  }
+
   async function openReader(id) {
     const item=state.catalog.find(x=>x.id===Number(id)); if(!item)return;
     if(!item.available){notify("Этот сборник пока оставлен в указателе; состав текста проверяется.");return;}
     state.currentId=item.id;
+    $("#readerMore").hidden = true;
     $("#readerTitle").textContent=item.title; $("#readerByline").textContent=item.author;
     $("#readerMeta").textContent=typeFor(item); $("#readerBody").textContent="Загружаем текст…"; $("#readerBody").classList.add("loading");
     $("#downloadButton").disabled=true;
@@ -191,6 +222,7 @@
       else $("#readerBody").textContent="Для этой записи не найден читательский текст.";
       $("#readerBody").classList.remove("loading");$("#readerBody").style.fontSize=`${state.fontSize}px`;
       $("#downloadButton").disabled=!body;
+      if (body) showNextRead(item);
       const pos=Number(storage.getItem(`chekhov-progress-${item.id}`))||0;
       dialog.scrollTop=pos;
       const current=filtered(),idx=current.findIndex(x=>x.id===item.id);
@@ -234,11 +266,39 @@
     return new Date(date).toISOString().slice(0,10);
   }
 
+  function renderRecent(calendar, day) {
+    const releases = [...calendar.filter(entry => entry.date<=day), ...recentSpecials]
+      .sort((a,b) => b.date.localeCompare(a.date)).slice(0,7);
+    const format = new Intl.DateTimeFormat("ru", {timeZone:"UTC", day:"numeric", month:"long"});
+    const list = $("#editionList");
+    list.replaceChildren();
+    for (const entry of releases) {
+      const book = state.catalog.find(item => item.available && item.id===entry.id);
+      if (!book) continue;
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      const title = document.createElement("strong");
+      title.textContent = book.title;
+      const time = document.createElement("time");
+      time.dateTime = entry.date;
+      time.textContent = format.format(new Date(entry.date+"T12:00:00Z"));
+      const duration = document.createElement("span");
+      duration.textContent = "≈ " + entry.minutes + " мин";
+      button.append(time, title, duration);
+      button.onclick = () => openReader(book.id);
+      row.append(button);
+      list.append(row);
+    }
+    $("#recentEditions").hidden = !list.children.length;
+  }
+
   function openInitialSelection(calendar) {
     const query = new URLSearchParams(location.search);
     const bridgeData = new URLSearchParams(location.hash.slice(1)).get("WebAppData");
     const startParam = max?.initDataUnsafe?.start_param || query.get("WebAppStartParam") || new URLSearchParams(bridgeData || "").get("start_param") || "";
     const day = editionDate();
+    renderRecent(calendar, day);
     const daily = calendar.find(entry => entry.date===day) ||
       (calendar.length && day<calendar[0].date ? calendar[0] : calendar.at(-1));
     if (daily) {
