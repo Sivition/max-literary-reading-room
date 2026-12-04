@@ -12,6 +12,7 @@ p.add_argument("--author", required=True, help="Registered author key in library
 p.add_argument("--author-name", required=True)
 p.add_argument("--bot", required=True, help="Actual username, without @")
 p.add_argument("--mid", help="Existing post with the correct button")
+p.add_argument("--replace-link-post", action="store_true", help="Replace the navigation pin if it contains the exact Mini App link")
 p.add_argument("--publish", action="store_true", help="Default is read-only")
 args = p.parse_args()
 if not re.fullmatch(r"[a-z0-9_-]{1,64}",args.author) or not re.fullmatch(r"[A-Za-z0-9_]+",args.bot):
@@ -47,7 +48,12 @@ pin = chat.get("pinned_message")
 if pin and check_button(pin):
     print("Кнопка уже закреплена:",pin["body"]["mid"])
     raise SystemExit(0)
-if pin: raise SystemExit("В канале уже есть другой закреп.")
+def is_link_post(message):
+    body = message.get("body", {})
+    return link in (body.get("text") or "") and not check_button(message)
+
+if pin and not (args.replace_link_post and is_link_post(pin)):
+    raise SystemExit("В канале уже есть другой закреп.")
 history = api("GET","/messages",params={"chat_id":args.chat,"count":100})["messages"]
 if args.mid:
     matches = api("GET","/messages",params={"message_ids":args.mid})["messages"]
@@ -56,7 +62,9 @@ if args.mid:
     mid = args.mid
 else:
     matches = [m for m in history if check_button(m)]
-    if history and len(matches)!=1:
+    if history and len(matches)!=1 and not (
+        args.replace_link_post and len(history)==1 and is_link_post(history[0])
+    ):
         raise SystemExit("В истории есть посты. Проверьте прежний пост до публикации.")
     mid = matches[0]["body"]["mid"] if matches else None
 print("Канал:",args.channel_title,"Кнопка: Читать, Mini App:",link)
