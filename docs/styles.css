@@ -202,3 +202,7 @@ button:focus-visible, a:focus-visible, .searchbox:focus-within {
  .weekend-heading h2,.recent-editions h2{font-size:1.2rem}
 }
 @media(max-width:340px){.welcome{grid-template-columns:minmax(0,1fr) 68px;padding:14px 12px;gap:12px 9px}.welcome h1{font-size:25px}.reading-stats .jump-link{padding:7px}}
+
+/* v11: unobtrusive local availability status. */
+.reader-finish .offline-status{width:100%;margin:0;color:var(--muted);font:12px/1.4 var(--sans)}
+.reader-finish .offline-status:empty{display:none}

@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: node --check docs/app.js
+      - run: node --check docs/app.js && node --check docs/offline.js && node --check docs/sw.js
       - name: Check HTML references and catalog
         run: |
           python3 - <<'PY'
@@ -30,5 +30,9 @@ jobs:
           catalog=json.loads((root/'data/catalog.json').read_text())
           available=[x for x in catalog if x['available']]
           assert available and all((root/x['textPath']).is_file() for x in available)
-          print(f'Checked {len(ids)} HTML IDs and {len(available)} available texts.')
+          sw=(root/'sw.js').read_text()
+          for asset in re.findall(r'(?:src|href)="((?:app\\.js|offline\\.js|styles\\.css)\\?v=\\d+)"',html):
+              assert asset in sw, f'Shell mismatch: {asset}'
+              assert (root/asset.split('?')[0]).is_file()
+          print(f'Checked {len(ids)} HTML IDs and {len(available)} available texts; offline shell versions match.')
           PY

@@ -1,6 +1,6 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
-  const categoryNames = {all:"Всё собрание",short:"На 5–10 минут",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",quotes:"Цитаты и записи"};
+  const categoryNames = {all:"Всё собрание",short:"На 5–10 минут",stories:"Рассказы и юморески",novellas:"Повести",plays:"Пьесы",letters:"Письма и дневники",articles:"Статьи и заметки",travel:"Путевые очерки",materials:"Другие материалы",quotes:"Цитаты и записи",offline:"На устройстве"};
   const recentSpecials = [{date:"2026-12-04",id:373,minutes:7}];
   const firstWeekend = [373,330,327];
   const curatedNext = {
@@ -17,6 +17,9 @@
     setItem(key,value) { try { window.localStorage.setItem(key,value); } catch { memory.set(key,value); } }
   };
   const state = {catalog:[],filter:"all",period:"all",query:"",savedOnly:false,readOnly:false,readingReady:false,readerVersion:0,limit:36,sort:"title",texts:{},currentId:null,fontSize:Number(storage.getItem("chekhov-font-size"))||20};
+  const offline = window.ChekhovOffline;
+  let offlineIds = new Set();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
   let max = window.WebApp;
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
   prefersDark.addEventListener("change", applyTheme);
@@ -57,6 +60,7 @@
     Object.entries(ids).forEach(([filter,id]) => { $("#"+id).textContent = count(filter).toLocaleString("ru-RU"); });
     $("#countQuotes").textContent = quoteCards.length;
     $("#countShort").textContent = readable.filter(isShort).length;
+    $("#countOffline").textContent = readable.filter(item=>offlineIds.has(item.id)).length;
   }
 
   function isShort(item) {
@@ -162,7 +166,7 @@
     if (["audio", "quotes"].includes(state.filter)) return [];
     return state.catalog.filter(item=>{
       if(!item.available)return false;
-      if(state.filter==="short" ? !isShort(item) : state.filter!=="all"&&shelfFor(item)!==state.filter)return false;
+      if(state.filter==="offline" ? !offlineIds.has(item.id) : state.filter==="short" ? !isShort(item) : state.filter!=="all"&&shelfFor(item)!==state.filter)return false;
       if(state.period!=="all"&&state.filter==="stories"&&item.period!==state.period)return false;
       if(state.savedOnly&&!saved.has(item.id))return false;
       if(state.readOnly&&!read.has(item.id))return false;
@@ -193,7 +197,8 @@
     const specialCount=renderSpecialSection(grid,note);
     if(specialCount!==null){empty.hidden=specialCount>0;more.hidden=true;return;}
     note.textContent=items.length?`${items.length.toLocaleString("ru-RU")} ${items.length===1?"произведение":items.length<5?"произведения":"произведений"}${state.filter==="all"?" в библиотеке":" в разделе"}`:"";
-    empty.hidden=items.length>0; more.hidden=items.length<=state.limit;
+    if (state.filter==="offline"&&!items.length) note.textContent="Здесь появятся тексты, сохранённые после первого открытия.";
+    empty.hidden=items.length>0||state.filter==="offline"; more.hidden=items.length<=state.limit;
     const completed = readIds();
     items.slice(0,state.limit).forEach(item=>{
       const card=document.createElement("button");card.type="button";card.className="book-card";card.setAttribute("aria-label",`${item.title}, открыть для чтения`);
@@ -215,9 +220,9 @@
   async function loadText(item) {
     if (!item.available) return null;
     if (state.texts[item.id]) return state.texts[item.id];
-    const response=await fetch(item.textPath+"?edition=2");
-    if(!response.ok)throw new Error("Не удалось загрузить книгу");
-    const text=await response.text();
+    const result = await offline.book(item);
+    const text = result.text;
+    if (result.saved) { offlineIds.add(item.id); counts(); if(state.filter==="offline")render(); }
     state.texts[item.id]=text;
     const keys=Object.keys(state.texts).map(Number);
     while(keys.length>3) delete state.texts[keys.shift()];
@@ -291,6 +296,7 @@
     $("#readerFinish").hidden = true;
     $("#manualShareLink").hidden = true;
     $("#readerActionStatus").textContent = "";
+    $("#offlineStatus").textContent = "";
     $("#readerMore").hidden = true;
     $("#readerTitle").textContent=item.title; $("#readerByline").textContent=item.author;
     $("#readerMeta").textContent=typeFor(item); $("#readerBody").textContent="Загружаем текст…"; $("#readerBody").classList.add("loading");
@@ -307,14 +313,14 @@
       else $("#readerBody").textContent="Для этой записи не найден читательский текст.";
       $("#readerBody").classList.remove("loading");$("#readerBody").style.fontSize=`${state.fontSize}px`;
       $("#downloadButton").disabled=!body;
-      if (body) { showNextRead(item); $("#readerFinish").hidden = false; updateReadButton(); }
+      if (body) { showNextRead(item); $("#readerFinish").hidden = false; updateReadButton(); $("#offlineStatus").textContent = offlineIds.has(item.id) ? "Текст сохранён на устройстве" : "Текст открыт · локальное сохранение недоступно"; }
       const pos=Number(storage.getItem(`chekhov-progress-${item.id}`))||0;
       dialog.scrollTop=pos;
       state.readingReady=Boolean(body);
       updateReaderProgress();
       const current=filtered(),idx=current.findIndex(x=>x.id===item.id);
       $("#prevBook").disabled=idx<=0;$("#nextBook").disabled=idx<0||idx>=current.length-1;
-    } catch(error){if(state.readerVersion!==version || !dialog.open)return;$("#readerBody").textContent="Не удалось загрузить текст. Проверьте соединение и попробуйте ещё раз.";$("#readerBody").classList.remove("loading");$("#downloadButton").disabled=true;}
+    } catch(error){if(state.readerVersion!==version || !dialog.open)return;$("#readerBody").textContent="Не удалось открыть текст. Если вы без интернета, выберите произведение в разделе «На устройстве».";$("#readerBody").classList.remove("loading");$("#downloadButton").disabled=true;}
   }
 
   function closeReader(){const d=$("#reader");if(d.open)d.close();max?.BackButton?.hide?.();}
@@ -448,12 +454,9 @@
     if (Object.hasOwn(categoryNames, section)) setFilter(section);
   }
 
-  const calendarRequest = fetch("data/daily-calendar.json", {cache:"no-cache"})
-    .then(response => response.ok ? response.json() : []).catch(() => []);
-  fetch("data/catalog.json?v=2").then(response => {
-    if (!response.ok) throw new Error("Каталог недоступен");
-    return response.json();
-  }).then(async data => {
+  const calendarRequest = offline.metadata("data/daily-calendar.json",30*60*1000).catch(()=>[]);
+  offline.metadata("data/catalog.json?v=2",24*60*60*1000).then(async data => {
+    offlineIds = await offline.savedBooks();
     state.catalog = data;
     $("#randomBook").disabled = false;
     updateReadingStats();
