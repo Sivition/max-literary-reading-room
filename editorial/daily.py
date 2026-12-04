@@ -23,11 +23,11 @@ def app_button(text, payload):
 def keyboard(*buttons):
     return {"type":"inline_keyboard", "payload":{"buttons":[list(buttons)]}}
 
-def post(entry):
+def post(entry, heading="Произведение дня"):
     book = catalog[entry["id"]]
     assert book["available"] and (root / "docs" / book["textPath"]).is_file()
     teaser = '«'+entry["teaser"]+'»' if entry["excerpt"] else entry["teaser"]
-    return {"text":f"Произведение дня\n«{book['title']}» · ≈ {entry['minutes']} мин\n\n{teaser}",
+    return {"text":f"{heading}\n«{book['title']}» · ≈ {entry['minutes']} мин\n\n{teaser}",
             "attachments":[keyboard(app_button("Читать в MAX",f"book_{book['id']}"))],
             "disable_link_preview":True}
 
@@ -74,17 +74,38 @@ def update_pin():
         raise SystemExit("MAX не подтвердил обе кнопки в закрепе.")
     print("Закреп обновлён:",mid)
 
+def publish_evening(payload):
+    history = api("GET","/messages",chat_id=chat,count=30)["messages"]
+    if any((msg.get("body",{}).get("text") or "")==payload["text"] for msg in history):
+        print("Вечерний выпуск уже опубликован.")
+        return
+    result = api("POST","/messages",payload,chat_id=chat)["message"]
+    if "book_373" not in button_payloads(result):
+        raise SystemExit("MAX отправил сообщение, но не подтвердил кнопку.")
+    print("Опубликовано:",result["body"]["mid"])
+    if result.get("url"):
+        print("Ссылка:",result["url"])
+
 if __name__ == "__main__":
     posts = {date.fromisoformat(entry["date"]): post(entry) for entry in queue}
     days=sorted(posts)
     assert len(posts)==len(queue)==len({row["id"] for row in queue})
     assert all(b-a==timedelta(days=1) for a,b in zip(days,days[1:]))
+    evening = post({
+        "id":373,"minutes":7,"excerpt":False,
+        "teaser":"Землемер едет в темноте с молчаливым возницей. Чтобы не показать страха, он начинает хвастаться. Через несколько минут страшно уже обоим."
+    },"Рассказ на вечер")
     if not os.environ.get("MAX_BOT_TOKEN"):
+        if "--evening" in sys.argv:
+            print(evening["text"])
         print(f"Проверено {len(posts)} тизеров. Публикация ожидает секрет MAX_BOT_TOKEN.")
         raise SystemExit(0)
     assert api("GET","/me")["username"] == bot
     channel = api("GET",f"/chats/{chat}")
     assert channel["type"]=="channel" and channel["title"]=="Чехов в деталях | Читальня"
+    if "--evening" in sys.argv:
+        publish_evening(evening)
+        raise SystemExit(0)
     if "--update-pin" in sys.argv:
         update_pin()
         raise SystemExit(0)

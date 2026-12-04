@@ -9,6 +9,11 @@ on:
         required: true
         type: boolean
         default: true
+      publish_evening:
+        description: "Опубликовать разовый вечерний выпуск «Пересолил»"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency: chekhov-max-daily
@@ -26,16 +31,23 @@ jobs:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
         run: python3 editorial/daily.py
       - name: Обновить навигацию в закрепе
-        if: github.event_name == 'workflow_dispatch' && inputs.install_read_button
+        if: github.event_name == 'workflow_dispatch' && inputs.install_read_button && !inputs.publish_evening
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
         run: |
           test -n "$MAX_BOT_TOKEN" || { echo "Добавьте секрет MAX_BOT_TOKEN."; exit 1; }
           python3 editorial/daily.py --update-pin
       - name: Проверить подключение без публикации
-        if: github.event_name == 'workflow_dispatch' && !inputs.install_read_button
+        if: github.event_name == 'workflow_dispatch' && !inputs.install_read_button && !inputs.publish_evening
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
         run: |
           test -n "$MAX_BOT_TOKEN" || { echo "Добавьте секрет MAX_BOT_TOKEN."; exit 1; }
           python3 editorial/daily.py --check
+      - name: Опубликовать вечерний выпуск
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_evening
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: |
+          test -n "$MAX_BOT_TOKEN" || { echo "Добавьте секрет MAX_BOT_TOKEN."; exit 1; }
+          python3 editorial/daily.py --evening
