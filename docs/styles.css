@@ -159,3 +159,46 @@ button:focus-visible, a:focus-visible, .searchbox:focus-within {
 #readerActionStatus {width:100%;margin:0;color:var(--muted);font:12px var(--sans)}
 #readerActionStatus:empty {display:none}
 @media(max-width:650px) {.reading-stats{padding:14px;gap:10px}.reading-stats progress{flex-basis:90px}.reader-finish button{flex:1 1 auto}}
+
+/* v10: compact, non-overlapping mobile hero and consistent controls. */
+.welcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,210px);gap:20px 28px;align-items:center;min-height:0;padding:30px 34px}
+.welcome-copy{min-width:0;max-width:none}
+.welcome h1{max-width:none;font-size:clamp(32px,4vw,48px);line-height:1.04}
+.welcome .eyebrow{font-size:10px;letter-spacing:.1em;margin:0 0 9px}
+.welcome .intro{margin:12px 0 0;font:14px/1.5 var(--sans)}
+.welcome .welcome-art:has(.chekhov-portrait){position:relative;inset:auto;transform:none;opacity:1;width:100%;height:auto;min-height:0;aspect-ratio:4/5;max-height:215px;margin:0;align-self:start;border-radius:12px}
+.welcome-art .chekhov-portrait{object-position:center 25%}
+.welcome-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.welcome-actions .jump-link,.reading-stats .jump-link{appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:10px;background:var(--paper2);color:var(--green);font:600 13px/1.25 var(--sans);min-height:44px;padding:10px 12px;display:flex;align-items:center;justify-content:center;text-align:center;gap:6px;min-width:0;overflow-wrap:anywhere;box-shadow:none;text-decoration:none}
+.welcome-actions #todayBook{background:var(--green);border-color:var(--green);color:var(--filled-ink)}
+.welcome-actions #resumeBook{grid-column:1/-1;grid-row:2;justify-content:flex-start;text-align:left;background:transparent}
+.welcome-actions .jump-link[hidden]{display:none}
+.welcome-actions .jump-link:disabled{opacity:.55}
+.reading-stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;padding:15px 18px;margin:0 0 14px;border-radius:14px}
+.reading-stats[hidden]{display:none}
+.reading-stats h2{font-size:19px;margin:0 0 4px}
+.reading-stats p{font-size:12px;line-height:1.45}
+.reading-stats .jump-link{grid-column:2;grid-row:1;min-height:38px;font-size:12px;padding:8px 11px;background:transparent}
+.reading-stats .jump-link[aria-pressed="true"]{background:var(--green2)}
+.reading-stats progress{grid-column:1/-1;grid-row:2;width:100%;min-width:0;height:5px;border:0;border-radius:99px;appearance:none;-webkit-appearance:none;overflow:hidden;background:var(--line)}
+.reading-stats progress::-webkit-progress-bar{background:var(--line);border-radius:99px}
+.reading-stats progress::-webkit-progress-value{background:var(--green);border-radius:99px}
+.reading-stats progress::-moz-progress-bar{background:var(--green);border-radius:99px}
+@media(max-width:650px){
+ .welcome{grid-template-columns:minmax(0,1fr) 88px;gap:14px 12px;padding:17px 16px;margin:12px 0 14px;border-radius:16px}
+ .welcome .eyebrow{font-size:9px;letter-spacing:.075em;margin-bottom:8px}
+ .welcome h1{font-size:clamp(25px,7vw,34px);line-height:1.08;letter-spacing:-.03em}
+ .welcome .intro{font-size:12px;line-height:1.5;margin:8px 0 0}
+ .welcome .welcome-art:has(.chekhov-portrait){aspect-ratio:3/4;border-radius:10px}
+ .welcome-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .welcome-actions #todayBook{grid-column:1/-1}
+ .welcome-actions #resumeBook{grid-row:3}
+ .welcome-actions .jump-link{font-size:12px;min-height:42px;padding:9px 8px}
+ .reading-stats{padding:12px 14px;gap:8px 10px}
+ .reading-stats h2{font-size:18px}
+ .reading-stats p{font-size:11px}
+ .reading-stats .jump-link{font-size:11px;min-height:36px;padding:7px 9px}
+ .weekend-shelf,.recent-editions{margin:12px 0;padding:14px}
+ .weekend-heading h2,.recent-editions h2{font-size:1.2rem}
+}
+@media(max-width:340px){.welcome{grid-template-columns:minmax(0,1fr) 68px;padding:14px 12px;gap:12px 9px}.welcome h1{font-size:25px}.reading-stats .jump-link{padding:7px}}
