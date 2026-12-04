@@ -79,6 +79,21 @@ body{background:var(--paper)}
 .shelf-note { background: var(--note); color: var(--muted); }
 .shelf-note strong { color: var(--ink); }
 .reader-top { background: var(--paper); }
+html:has(#reader[open]), body:has(#reader[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#reader[open] {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .reader-content { width:100%; max-width:42rem; padding-inline:clamp(20px,5vw,36px); }
 .reader-content h1 { text-wrap:balance; overflow-wrap:anywhere; }
 .reader-body { max-width:59ch; margin-inline:auto; line-height:1.72; hyphens:auto; }
