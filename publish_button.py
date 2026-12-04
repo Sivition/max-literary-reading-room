@@ -29,11 +29,15 @@ def check_button(message):
     for a in message.get("body",{}).get("attachments") or []:
         if a["type"] == "inline_keyboard":
             for row in a["payload"]["buttons"]:
-                if any(b.get("type")=="link" and b.get("text")=="Читать" and b.get("url")==link for b in row):
+                if any(b.get("type")=="open_app" and b.get("text")=="Читать"
+                       and b.get("payload")==args.author
+                       and (b.get("web_app") in (args.bot, "https://max.ru/"+args.bot)
+                            or b.get("contact_id")==bot["user_id"]) for b in row):
                     return True
     return False
 
-if api("GET","/me").get("username") != args.bot:
+bot = api("GET","/me")
+if bot.get("username") != args.bot:
     raise SystemExit("Токен другого бота.")
 chat_path = f"/chats/{args.chat}"
 chat = api("GET",chat_path)
@@ -55,19 +59,19 @@ else:
     if history and len(matches)!=1:
         raise SystemExit("В истории есть посты. Проверьте прежний пост до публикации.")
     mid = matches[0]["body"]["mid"] if matches else None
-print("Канал:",args.channel_title,"Кнопка:",link)
+print("Канал:",args.channel_title,"Кнопка: Читать, Mini App:",link)
 if not args.publish: raise SystemExit(0)
 if not mid:
     payload = {"text":args.author_name+" | Читальня\n\nВыберите произведение и читайте прямо в MAX.",
-        "notify":False,"attachments":[{"type":"inline_keyboard","payload":{"buttons":[[
-            {"type":"link","text":"Читать","url":link}]]}}]}
+        "attachments":[{"type":"inline_keyboard","payload":{"buttons":[[
+            {"type":"open_app","text":"Читать","web_app":args.bot,"payload":args.author}]]}}]}
     sent = api("POST","/messages",params={"chat_id":args.chat},json=payload)["message"]
     mid = sent["body"]["mid"]
     print("Пост:",mid)
     if not check_button(sent): raise SystemExit("Требуется проверка кнопки в созданном посте.")
 result = api("PUT",chat_path+"/pin",json={"message_id":mid,"notify":False})
 if not result.get("success"): raise SystemExit("MAX отказал в закреплении.")
-verified = api("GET",chat_path).get("pinned_message") or {}
+verified = api("GET",chat_path+"/pin").get("message") or {}
 if verified.get("body",{}).get("mid")!=mid or not check_button(verified):
     raise SystemExit("Проверка закрепа требует просмотра в MAX.")
 print("Закреп и ссылка проверены:",mid)
