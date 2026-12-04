@@ -1,0 +1,29 @@
+* { box-sizing: border-box }
+:root { color-scheme: light; --paper:#f8f3e8; --ink:#192f2c; --soft:#625d53; --accent:#8a3c35; --line:#bcb3a3; --tile:#fffcf4; }
+:root.dark { color-scheme: dark; --paper:#172623; --ink:#f4ebd8; --soft:#cec4b0; --accent:#f4ab90; --line:#586762; --tile:#22332f; }
+body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 "Segoe UI",sans-serif; }
+main { max-width:860px; padding:16px clamp(16px,5vw,46px) 65px; margin:auto; }
+header,nav,.filters { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+header { border-bottom:2px solid var(--ink); padding:10px 0 16px; }
+header span { font:italic 20px Georgia,serif; }
+#theme { margin-left:auto; }
+h1,h2 { font-family:"PT Serif",Georgia,serif; font-weight:normal; }
+h1 { margin:.52em 0 .1em; font-size:clamp(2.4rem,8vw,5rem); line-height:1.04; }
+#subtitle,#meta,footer,small { color:var(--soft); }
+button,select,input[type="search"] { padding:.62em .85em; font:inherit; border:1px solid var(--line); background:var(--tile); color:var(--ink); border-radius:6px; }
+button,select { cursor:pointer; }
+.filters { margin:24px 0 12px; }
+#search { flex:1 1 200px; min-width:0; }
+#catalog section { padding:18px 0; border-top:1px solid var(--line); display:flex; align-items:center; gap:8px; }
+#catalog section div { flex:1; }
+h2 { font-size:clamp(1.35rem,4vw,2rem); margin:0; line-height:1.18; }
+.open { background:var(--ink); color:var(--paper); }
+.star { font-size:1.25rem; padding:.32em .45em; color:var(--accent); }
+nav { margin-top:1.3rem; justify-content:space-between; }
+#pages { font:var(--size,21px)/1.63 "PT Serif",Georgia,serif; max-width:67ch; overflow-wrap:break-word; }
+#pages p { margin:.9em 0; }
+footer { border-top:1px solid var(--line); padding-top:16px; }
+a { color:var(--accent); }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+[hidden] { display:none !important; }
+@media(max-width:440px){header span{font-size:16px} header img{width:44px;height:44px} #catalog .open{padding:.5em} }
