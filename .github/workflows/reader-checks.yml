@@ -1,0 +1,34 @@
+name: Reader checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/reader-checks.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check docs/app.js
+      - name: Check HTML references and catalog
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          root = Path('docs')
+          html = (root/'index.html').read_text()
+          js = (root/'app.js').read_text()
+          ids = re.findall(r'\bid="([^"]+)"',html)
+          assert len(ids)==len(set(ids)), 'Duplicate HTML IDs'
+          refs = set(re.findall(r'\$\("#([A-Za-z][\w-]*)"\)',js))
+          assert refs <= set(ids), refs-set(ids)
+          catalog=json.loads((root/'data/catalog.json').read_text())
+          available=[x for x in catalog if x['available']]
+          assert available and all((root/x['textPath']).is_file() for x in available)
+          print(f'Checked {len(ids)} HTML IDs and {len(available)} available texts.')
+          PY

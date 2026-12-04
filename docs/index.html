@@ -7,9 +7,9 @@
   <meta name="description" content="Читательская библиотека произведений и писем Антона Павловича Чехова.">
   <title>Чехов в деталях — читальня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232b5146'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='38' fill='%23f5f2ea' font-family='Georgia'%3EЧ%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
   <script async id="max-bridge" src="https://st.max.ru/js/max-web-app.js"></script>
-  <script defer src="app.js?v=8"></script>
+  <script defer src="app.js?v=9"></script>
 </head>
 <body>
   <div class="page-shell">
@@ -35,12 +35,19 @@
           <div class="welcome-actions">
             <button type="button" class="jump-link" id="todayBook" hidden>Рассказ дня</button>
             <button type="button" class="jump-link" id="resumeBook" hidden></button>
+            <button type="button" class="jump-link" id="randomBook" disabled>Случайный рассказ</button>
             <a class="jump-link" href="#navigation">К каталогу <span aria-hidden="true">↓</span></a>
           </div>
         </div>
         <div class="welcome-art" aria-hidden="true">
           <img class="chekhov-portrait" src="chekhov.jpg" alt="" width="500" height="772">
         </div>
+      </section>
+
+      <section id="readingStats" class="reading-stats" hidden aria-labelledby="readingStatsTitle">
+        <div><h2 id="readingStatsTitle">Моё чтение</h2><p id="readingStatsText"></p></div>
+        <progress id="collectionProgress" value="0" max="1" aria-label="Прочитано произведений в собрании"></progress>
+        <button id="readFilter" type="button" class="jump-link" aria-pressed="false">Прочитанные</button>
       </section>
 
       <section id="weekendShelf" class="weekend-shelf" aria-labelledby="weekendTitle" hidden>
@@ -127,6 +134,7 @@
         <button id="bookmarkButton" class="tool-button" type="button" aria-label="Добавить в закладки">♡</button>
         <button id="downloadButton" class="tool-button download-button" type="button">Скачать текст</button>
       </div>
+      <progress id="readerProgress" class="reader-progress" value="0" max="100" aria-label="Позиция в тексте"></progress>
     </div>
     <article class="reader-content">
       <p class="eyebrow" id="readerMeta">Читальня Чехова</p>
@@ -134,6 +142,14 @@
       <p class="reader-byline" id="readerByline"></p>
       <div class="reader-rule"><span>✦</span></div>
       <div id="readerBody" class="reader-body" aria-live="polite"></div>
+      <section class="reader-finish" id="readerFinish" hidden aria-label="Действия после чтения">
+        <button type="button" id="markRead" aria-pressed="false">Отметить прочитанным</button>
+        <button type="button" id="shareBook">Поделиться рассказом</button>
+        <button type="button" id="copyBookLink">Скопировать ссылку</button>
+        <a href="https://max.ru/channel_chehov_books" target="_blank" rel="noopener noreferrer">Канал «Чехов в деталях»</a>
+        <input id="manualShareLink" type="text" readonly hidden aria-label="Ссылка на произведение">
+        <p id="readerActionStatus" role="status" aria-live="polite"></p>
+      </section>
       <section id="readerMore" class="reader-more" aria-labelledby="readerMoreTitle" hidden>
         <h2 id="readerMoreTitle">Что почитать дальше</h2>
         <button id="readerSuggestion" type="button"></button>

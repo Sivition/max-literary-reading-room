@@ -137,3 +137,25 @@ button:focus-visible, a:focus-visible, .searchbox:focus-within {
 .welcome-actions .jump-link { margin:0; cursor:pointer; }
 .welcome-actions button[hidden] { display:none; }
 [data-filter="short"] { width:fit-content; min-width:155px; margin-top:12px; }
+
+/* Reading tools v9: use the existing light/dark palette. */
+.reading-stats[hidden], .reader-finish[hidden], #manualShareLink[hidden] {display:none}
+.reading-stats {display:flex; align-items:center; flex-wrap:wrap; gap:14px; border:1px solid var(--line); border-radius:16px; padding:16px 20px; margin:0 0 18px; background:var(--paper2)}
+.reading-stats h2 {font:500 21px var(--serif);margin:0 0 5px}
+.reading-stats p {font:12px var(--sans);color:var(--muted);margin:0}
+.reading-stats progress {flex:1;min-width:100px; height:7px;accent-color:var(--green)}
+.reading-stats .jump-link {border:0;border-bottom:1px solid var(--line);background:transparent;cursor:pointer}
+.reading-stats .jump-link[aria-pressed="true"] {font-weight:800}
+.read-mark {color:var(--green);font-weight:650}
+.reader-progress {position:absolute;bottom:0;left:0;right:0;width:100%;height:3px;border:0;appearance:none;background:var(--line);accent-color:var(--green)}
+.reader-progress::-webkit-progress-bar {background:var(--line)}
+.reader-progress::-webkit-progress-value {background:var(--green)}
+.reader-progress::-moz-progress-bar {background:var(--green)}
+.reader-finish {margin:36px 0 0;padding:16px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.reader-finish button {min-height:40px;padding:8px 13px;border:1px solid var(--line);border-radius:10px;background:var(--paper2);color:var(--green);font:600 12px var(--sans);cursor:pointer}
+.reader-finish button[aria-pressed="true"] {background:var(--green2)}
+.reader-finish a {color:var(--green);font:600 12px var(--sans);padding:8px 4px}
+.reader-finish input {width:100%;min-width:0;background:var(--paper2);color:var(--ink);border:1px solid var(--line);padding:10px;border-radius:8px;font:12px var(--sans)}
+#readerActionStatus {width:100%;margin:0;color:var(--muted);font:12px var(--sans)}
+#readerActionStatus:empty {display:none}
+@media(max-width:650px) {.reading-stats{padding:14px;gap:10px}.reading-stats progress{flex-basis:90px}.reader-finish button{flex:1 1 auto}}

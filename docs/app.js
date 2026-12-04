@@ -16,7 +16,7 @@
     getItem(key) { try { return window.localStorage.getItem(key); } catch { return memory.get(key) ?? null; } },
     setItem(key,value) { try { window.localStorage.setItem(key,value); } catch { memory.set(key,value); } }
   };
-  const state = {catalog:[],filter:"all",period:"all",query:"",savedOnly:false,limit:36,sort:"title",texts:{},currentId:null,fontSize:Number(storage.getItem("chekhov-font-size"))||20};
+  const state = {catalog:[],filter:"all",period:"all",query:"",savedOnly:false,readOnly:false,readingReady:false,readerVersion:0,limit:36,sort:"title",texts:{},currentId:null,fontSize:Number(storage.getItem("chekhov-font-size"))||20};
   let max = window.WebApp;
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
   prefersDark.addEventListener("change", applyTheme);
@@ -65,6 +65,82 @@
   }
 
   function savedIds() { try { return new Set(JSON.parse(storage.getItem("chekhov-saved")||"[]")); } catch { return new Set(); } }
+  function readIds() {
+    try {
+      const ids = JSON.parse(storage.getItem("chekhov-read-v1") || "[]");
+      return new Set(Array.isArray(ids) ? ids.filter(Number.isInteger) : []);
+    } catch { return new Set(); }
+  }
+  function updateReadingStats() {
+    const completed = readIds();
+    const available = state.catalog.filter(item => item.available);
+    const count = available.filter(item => completed.has(item.id)).length;
+    $("#readingStats").hidden = !available.length;
+    $("#readingStatsText").textContent = "Прочитано: " + count + " из " + available.length + " · " + Math.round(100 * count / Math.max(1,available.length)) + "%";
+    $("#collectionProgress").max = Math.max(1,available.length);
+    $("#collectionProgress").value = count;
+    $("#readFilter").setAttribute("aria-pressed", String(state.readOnly));
+  }
+  function updateReadButton() {
+    const done = readIds().has(state.currentId);
+    const button = $("#markRead");
+    button.textContent = done ? "Прочитано · отменить" : "Отметить прочитанным";
+    button.setAttribute("aria-pressed", String(done));
+  }
+  function toggleRead() {
+    if (!state.readingReady) return;
+    const ids = readIds();
+    if (ids.has(state.currentId)) ids.delete(state.currentId); else ids.add(state.currentId);
+    storage.setItem("chekhov-read-v1", JSON.stringify([...ids]));
+    updateReadButton();
+    updateReadingStats();
+    render();
+    $("#readerActionStatus").textContent = ids.has(state.currentId) ? "Добавлено в прочитанные." : "Отметка снята.";
+  }
+  function randomUnread() {
+    const ids = readIds();
+    const pool = state.catalog.filter(item => item.available && item.category === "stories" && !ids.has(item.id));
+    if (!pool.length) { notify("Все рассказы отмечены прочитанными."); return; }
+    openReader(pool[Math.floor(Math.random() * pool.length)].id);
+  }
+  function updateReaderProgress() {
+    const bar = $("#readerProgress"), dialog = $("#reader");
+    if (!state.readingReady || !dialog.open) { bar.value = 0; return; }
+    const body = $("#readerBody").getBoundingClientRect();
+    const visibleBottom = dialog.getBoundingClientRect().bottom;
+    bar.value = Math.max(0, Math.min(100, Math.round(100 * (visibleBottom - body.top) / Math.max(1,body.height))));
+  }
+  function bookLink(id) { return "https://max.ru/se1000000160_bot?startapp=book_" + id; }
+  async function copyBook() {
+    if (!state.readingReady) return;
+    const id = state.currentId, link = bookLink(id);
+    try {
+      await navigator.clipboard.writeText(link);
+      if (state.currentId === id) $("#readerActionStatus").textContent = "Ссылка скопирована.";
+    } catch {
+      if (state.currentId !== id || !$("#reader").open) return;
+      const input = $("#manualShareLink");
+      input.value = link; input.hidden = false; input.focus(); input.select();
+      $("#readerActionStatus").textContent = "Скопируйте выделенную ссылку.";
+    }
+  }
+  async function shareCurrent() {
+    if (!state.readingReady) return;
+    const id = state.currentId;
+    const item = state.catalog.find(book => book.id === id);
+    if (!item) return;
+    const link = bookLink(id);
+    const text = "А. П. Чехов — «" + item.title + "» · ≈ " + minutesFor(item) + " мин. Читать в MAX.";
+    try {
+      if (max?.initData && typeof max.shareMaxContent === "function") {
+        const result = await max.shareMaxContent({text, link});
+        if (result?.status === "shared" || result?.status === "cancelled") return;
+      } else if (typeof navigator.share === "function") {
+        await navigator.share({text, url:link}); return;
+      }
+    } catch (error) { if (error?.name === "AbortError") return; }
+    if (state.currentId === id && $("#reader").open) await copyBook();
+  }
   function persistSaved(ids) { storage.setItem("chekhov-saved",JSON.stringify([...ids])); }
   function escapeText(text) { return String(text).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
   function typeFor(item) {
@@ -81,7 +157,7 @@
   }
 
   function filtered() {
-    const saved = savedIds();
+    const saved = savedIds(), read = readIds();
     const q = state.query.trim().toLocaleLowerCase("ru");
     if (["audio", "quotes"].includes(state.filter)) return [];
     return state.catalog.filter(item=>{
@@ -89,6 +165,7 @@
       if(state.filter==="short" ? !isShort(item) : state.filter!=="all"&&shelfFor(item)!==state.filter)return false;
       if(state.period!=="all"&&state.filter==="stories"&&item.period!==state.period)return false;
       if(state.savedOnly&&!saved.has(item.id))return false;
+      if(state.readOnly&&!read.has(item.id))return false;
       return !q||`${item.title} ${item.author} ${item.type} ${item.period}`.toLocaleLowerCase("ru").includes(q);
     }).sort((a,b)=>state.sort==="year"?(a.period||"9999").localeCompare(b.period||"9999")||a.title.localeCompare(b.title,"ru"):a.title.localeCompare(b.title,"ru"));
   }
@@ -110,23 +187,24 @@
 
   function render() {
     const items=filtered(), grid=$("#bookGrid"), note=$("#resultNote"), empty=$("#emptyState"), more=$("#loadMore");
-    $("#catalogTitle").textContent=state.savedOnly?"Закладки":state.query?"Результаты поиска":(categoryNames[state.filter]||"Каталог");
-    $("#catalogEyebrow").textContent=state.query?"Поиск по каталогу":state.savedOnly?"Сохранённое для чтения":"Исследуйте собрание";
+    $("#catalogTitle").textContent=state.readOnly?"Прочитанные":state.savedOnly?"Закладки":state.query?"Результаты поиска":(categoryNames[state.filter]||"Каталог");
+    $("#catalogEyebrow").textContent=state.readOnly?"Моё чтение":state.query?"Поиск по каталогу":state.savedOnly?"Сохранённое для чтения":"Исследуйте собрание";
     grid.replaceChildren();
     const specialCount=renderSpecialSection(grid,note);
     if(specialCount!==null){empty.hidden=specialCount>0;more.hidden=true;return;}
     note.textContent=items.length?`${items.length.toLocaleString("ru-RU")} ${items.length===1?"произведение":items.length<5?"произведения":"произведений"}${state.filter==="all"?" в библиотеке":" в разделе"}`:"";
     empty.hidden=items.length>0; more.hidden=items.length<=state.limit;
+    const completed = readIds();
     items.slice(0,state.limit).forEach(item=>{
       const card=document.createElement("button");card.type="button";card.className="book-card";card.setAttribute("aria-label",`${item.title}, открыть для чтения`);
       const saved=savedIds().has(item.id);
-      card.innerHTML=`<div class="card-top"><span class="card-type">${escapeText(typeFor(item))}</span><span class="card-arrow">↗</span></div><h3>${escapeText(item.title)}</h3><span class="card-author">${escapeText(item.author)}</span><span class="saved-mark ${saved?"active":""}" aria-hidden="true">${saved?"♥":"♡"}</span>`;
+      card.innerHTML=`<div class="card-top"><span class="card-type">${escapeText(typeFor(item))}</span><span class="card-arrow">↗</span></div><h3>${escapeText(item.title)}</h3><span class="card-author">${escapeText(item.author)}${completed.has(item.id)?' <span class="read-mark">· Прочитано</span>':""}</span><span class="saved-mark ${saved?"active":""}" aria-hidden="true">${saved?"♥":"♡"}</span>`;
       card.addEventListener("click",()=>openReader(item.id)); grid.append(card);
     });
   }
 
   function setFilter(filter) {
-    state.filter=filter;state.period="all";state.savedOnly=false;state.limit=36;
+    state.filter=filter;state.period="all";state.savedOnly=false;state.readOnly=false;state.limit=36;updateReadingStats();
     document.querySelectorAll(".quicklink[data-filter]").forEach(button=>button.classList.toggle("active",button.dataset.filter===filter));
     $("#savedToggle").classList.remove("active");makePeriods();render();
     document.querySelector("#catalog").scrollIntoView({behavior:"smooth",block:"start"});
@@ -206,7 +284,13 @@
   async function openReader(id) {
     const item=state.catalog.find(x=>x.id===Number(id)); if(!item)return;
     if(!item.available){notify("Этот сборник пока оставлен в указателе; состав текста проверяется.");return;}
+    const version = ++state.readerVersion;
+    state.readingReady = false;
     state.currentId=item.id;
+    $("#readerProgress").value = 0;
+    $("#readerFinish").hidden = true;
+    $("#manualShareLink").hidden = true;
+    $("#readerActionStatus").textContent = "";
     $("#readerMore").hidden = true;
     $("#readerTitle").textContent=item.title; $("#readerByline").textContent=item.author;
     $("#readerMeta").textContent=typeFor(item); $("#readerBody").textContent="Загружаем текст…"; $("#readerBody").classList.add("loading");
@@ -218,17 +302,19 @@
     updateResume();
     try {
       const body=await loadText(item);
-      if(state.currentId!==item.id)return;
+      if(state.readerVersion!==version || !dialog.open)return;
       if (body) renderBody(body,item);
       else $("#readerBody").textContent="Для этой записи не найден читательский текст.";
       $("#readerBody").classList.remove("loading");$("#readerBody").style.fontSize=`${state.fontSize}px`;
       $("#downloadButton").disabled=!body;
-      if (body) showNextRead(item);
+      if (body) { showNextRead(item); $("#readerFinish").hidden = false; updateReadButton(); }
       const pos=Number(storage.getItem(`chekhov-progress-${item.id}`))||0;
       dialog.scrollTop=pos;
+      state.readingReady=Boolean(body);
+      updateReaderProgress();
       const current=filtered(),idx=current.findIndex(x=>x.id===item.id);
       $("#prevBook").disabled=idx<=0;$("#nextBook").disabled=idx<0||idx>=current.length-1;
-    } catch(error){$("#readerBody").textContent="Не удалось загрузить текст. Проверьте соединение и попробуйте ещё раз.";$("#readerBody").classList.remove("loading");$("#downloadButton").disabled=true;}
+    } catch(error){if(state.readerVersion!==version || !dialog.open)return;$("#readerBody").textContent="Не удалось загрузить текст. Проверьте соединение и попробуйте ещё раз.";$("#readerBody").classList.remove("loading");$("#downloadButton").disabled=true;}
   }
 
   function closeReader(){const d=$("#reader");if(d.open)d.close();max?.BackButton?.hide?.();}
@@ -239,12 +325,23 @@
   $("#search").addEventListener("input",e=>{state.query=e.target.value;state.limit=36;if(state.query&&["audio","quotes"].includes(state.filter))setFilter("all");else render();});
   $("#sortSelect").addEventListener("change",e=>{state.sort=e.target.value;render();});
   $("#loadMore").addEventListener("click",()=>{state.limit+=36;render();});
-  $("#savedToggle").addEventListener("click",e=>{state.savedOnly=!state.savedOnly;state.filter="all";state.period="all";state.limit=36;e.currentTarget.classList.toggle("active",state.savedOnly);document.querySelectorAll(".quicklink[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="all"&&!state.savedOnly));makePeriods();render();document.querySelector("#catalog").scrollIntoView({behavior:"smooth"});});
+  $("#savedToggle").addEventListener("click",e=>{state.savedOnly=!state.savedOnly;state.readOnly=false;updateReadingStats();state.filter="all";state.period="all";state.limit=36;e.currentTarget.classList.toggle("active",state.savedOnly);document.querySelectorAll(".quicklink[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="all"&&!state.savedOnly));makePeriods();render();document.querySelector("#catalog").scrollIntoView({behavior:"smooth"});});
   $("#closeReader").addEventListener("click",closeReader);$("#bookmarkButton").addEventListener("click",toggleBookmark);$("#downloadButton").addEventListener("click",downloadCurrent);
-  $("#fontDown").addEventListener("click",()=>{state.fontSize=Math.max(16,state.fontSize-1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;});
-  $("#fontUp").addEventListener("click",()=>{state.fontSize=Math.min(28,state.fontSize+1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;});
-  $("#reader").addEventListener("close",()=>{max?.BackButton?.hide?.();});
-  $("#reader").addEventListener("scroll",()=>{if(state.currentId) storage.setItem(`chekhov-progress-${state.currentId}`,String($("#reader").scrollTop));},{passive:true});
+  $("#fontDown").addEventListener("click",()=>{state.fontSize=Math.max(16,state.fontSize-1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;updateReaderProgress();});
+  $("#fontUp").addEventListener("click",()=>{state.fontSize=Math.min(28,state.fontSize+1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;updateReaderProgress();});
+  $("#reader").addEventListener("close",()=>{state.readingReady=false;state.readerVersion++;max?.BackButton?.hide?.();});
+  $("#randomBook").addEventListener("click", randomUnread);
+  $("#markRead").addEventListener("click", toggleRead);
+  $("#shareBook").addEventListener("click", shareCurrent);
+  $("#copyBookLink").addEventListener("click", copyBook);
+  $("#readFilter").addEventListener("click", () => {
+    state.readOnly = !state.readOnly; state.savedOnly = false; state.filter = "all"; state.period = "all"; state.limit = 36; state.query = "";
+    $("#search").value = ""; $("#savedToggle").classList.remove("active");
+    document.querySelectorAll(".quicklink[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="all"&&!state.readOnly));
+    makePeriods(); updateReadingStats(); render(); $("#catalog").scrollIntoView({behavior:"smooth"});
+  });
+  window.addEventListener("resize", updateReaderProgress);
+  $("#reader").addEventListener("scroll",()=>{if(state.readingReady && $("#reader").open) { storage.setItem(`chekhov-progress-${state.currentId}`,String($("#reader").scrollTop)); updateReaderProgress(); }},{passive:true});
   $("#prevBook").addEventListener("click",()=>stepBook(-1));$("#nextBook").addEventListener("click",()=>stepBook(1));
   function stepBook(delta){const list=filtered(),idx=list.findIndex(x=>x.id===state.currentId),next=list[idx+delta];if(next)openReader(next.id);}
   document.addEventListener("keydown",e=>{if(e.key==="/"&&!$("#reader").open&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$("#search").focus();}if(e.key==="Escape"&&$("#reader").open)closeReader();});
@@ -358,6 +455,8 @@
     return response.json();
   }).then(async data => {
     state.catalog = data;
+    $("#randomBook").disabled = false;
+    updateReadingStats();
     counts();
     makePeriods();
     render();
