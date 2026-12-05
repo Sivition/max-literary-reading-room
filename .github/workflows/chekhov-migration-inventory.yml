@@ -1,0 +1,28 @@
+name: Chekhov migration inventory
+on:
+  push:
+    branches: [chekhov-migration-stage-2]
+    paths:
+      - '.github/workflows/chekhov-migration-inventory.yml'
+      - 'migration/inventory.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m py_compile migration/inventory.py
+          python3 migration/inventory.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chekhov-public-source-inventory
+          path: .migration-inventory/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error
