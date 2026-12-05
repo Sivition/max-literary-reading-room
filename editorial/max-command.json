@@ -1,5 +1,4 @@
 {
-  "action": "list",
-  "request_id": "setup-list-20261204-002",
-  "count": 5
+  "action": "check",
+  "request_id": "check-20261205-0824"
 }
