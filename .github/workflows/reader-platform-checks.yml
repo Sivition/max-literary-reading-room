@@ -1,0 +1,24 @@
+name: Multiplatform reader checks
+on:
+  push:
+    branches: [main, multiplatform-reader-v12]
+    paths:
+      - 'docs/**'
+      - 'tests/platform.test.cjs'
+      - '.github/workflows/reader-platform-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node --check docs/platform.js
+          node --check docs/app.js
+          node --check docs/offline.js
+          node --check docs/sw.js
+          node tests/platform.test.cjs
