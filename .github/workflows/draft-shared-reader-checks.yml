@@ -1,0 +1,72 @@
+name: Draft shared reader checks
+on:
+  push:
+    branches: [reader-ui-stage-1]
+    paths:
+      - '.github/workflows/draft-shared-reader-checks.yml'
+      - 'shared/**'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Sivition/herbert-wells-reader
+          ref: a10e7e6a0a13c4c4fa2c751c553ea04d631b3236
+          fetch-depth: 0
+          path: .draft-wells
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Sivition/agatha-christie-reader
+          ref: 00336ea60ffda52d64ae55bc57045869d72d19b8
+          fetch-depth: 0
+          path: .draft-christie
+          persist-credentials: false
+      - name: Verify identical shared assets and JavaScript
+        run: |
+          set -eu
+          node --check shared/reader-ui.js
+          node shared/reader-ui.test.cjs
+          for p in .draft-wells .draft-christie; do
+            for f in reader-ui.css reader-ui.js reader-ui.test.cjs; do cmp "shared/$f" "$p/shared/$f"; done
+            node --check "$p/app.js"
+            node --check "$p/edition-reader.js"
+            node "$p/shared/reader-ui.test.cjs"
+          done
+      - name: Guard original catalogs, images, editions and URLs
+        run: |
+          python3 - <<'PY'
+          import subprocess, pathlib
+          allowed = {'index.html','app.js','shared/reader-ui.css','shared/reader-ui.js','shared/reader-ui.test.cjs'}
+          pairs = [('.draft-wells','8a17ebbb4e54f15115fe7d89bad19bab8afa044c'),('.draft-christie','5af98bd89c5898ea00fd78fde1eddf005cd6231f')]
+          for path, base in pairs:
+              changed = set(subprocess.check_output(['git','-C',path,'diff','--name-only',base,'HEAD'], text=True).splitlines())
+              assert changed == allowed, (path, changed)
+              before = subprocess.check_output(['git','-C',path,'show',base+':app.js'],text=True)
+              after = pathlib.Path(path,'app.js').read_text()
+              for prefix in ['function rightsConfirmed(', 'function textAvailable(', 'function audioLinks(', 'function telegramFiles(', 'function openLink(', 'function downloadEdition(', 'function changeRoute(', 'function route(']:
+                  orig = next(s for s in before.splitlines() if s.startswith(prefix))
+                  revised = next(s for s in after.splitlines() if s.startswith(prefix))
+                  assert orig == revised, (path,prefix)
+              old_html = subprocess.check_output(['git','-C',path,'show',base+':index.html'],text=True)
+              html = pathlib.Path(path,'index.html').read_text()
+              from html.parser import HTMLParser
+              class Tags(HTMLParser):
+                  def __init__(self):
+                      super().__init__(); self.assets=[]; self.ids=[]
+                  def handle_starttag(self,tag,attrs):
+                      a=dict(attrs)
+                      if tag=='img': self.assets.append(a)
+                      if 'id' in a: self.ids.append(a['id'])
+              a,b=Tags(),Tags()
+              a.feed(old_html); b.feed(html)
+              assert a.assets==b.assets and a.ids==b.ids, path
+              assert html.index('shared/reader-ui.js?v=1')<html.index('app.js?v=ui-stage-1')
+              print(path, 'only UI files changed; catalog, edition sources, photos, rights filters and old routes intact')
+          PY
