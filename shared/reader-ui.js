@@ -54,8 +54,8 @@
       e.setAttribute("aria-pressed",String(ids.has(id)));
     }
     function mark(id){
-      const e=btn("",()=>{if(ids.has(id))ids.delete(id);else ids.add(id);save("read-v1",[...ids]);syncMark(e,id);refresh();if(shown===id)finish.replaceChildren(mark(id));options.onChanged(id);},"reader-ui-mark");
-      syncMark(e,id);return e;
+      const e=btn("",()=>{if(ids.has(id))ids.delete(id);else ids.add(id);save("read-v1",[...ids]);for(const markButton of doc.querySelectorAll("[data-reader-read-id]"))if(markButton.dataset.readerReadId===String(id))syncMark(markButton,id);refresh();options.onChanged(id);},"reader-ui-mark");
+      e.dataset.readerReadId=String(id);syncMark(e,id);return e;
     }
     function updateReader(book,ready){
       const ok=Boolean(book&&ready);
