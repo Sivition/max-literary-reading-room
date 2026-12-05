@@ -20,17 +20,16 @@
   const offline = window.ChekhovOffline;
   let offlineIds = new Set();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
-  let max = window.WebApp;
+  const platform = window.ReaderPlatform;
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
   prefersDark.addEventListener("change", applyTheme);
-  function connectMax() {
-    max = window.WebApp;
-    max?.ready?.();
-    max?.BackButton?.onClick?.(closeReader);
-    if ($("#reader").open) max?.BackButton?.show?.();
-  }
-  if (max) connectMax();
-  else $("#max-bridge").addEventListener("load", connectMax, {once:true});
+  $("#readerChannel").href = platform.channelLink();
+  $("#readerChannel").addEventListener("click", event => {
+    if (platform.platform === "telegram" && window.Telegram?.WebApp?.initData && typeof window.Telegram.WebApp.openTelegramLink === "function") {
+      try { window.Telegram.WebApp.openTelegramLink(platform.channelLink()); event.preventDefault(); } catch {}
+    }
+  });
+  platform.connect(closeReader, () => { applyTheme(); platform.back($("#reader").open); });
   const quoteCards = [
     {text:"Краткость — сестра таланта.", source:"Из письма", workId:3, workTitle:"Письма"},
     {text:"Какое наслаждение уважать людей! Когда я вижу книги, мне нет дела до того, как авторы любили, играли в карты, я вижу только их изумительные дела.", source:"Записные книжки", workId:2, workTitle:"Записные книжки. Дневники"},
@@ -38,11 +37,12 @@
   ];
 
   function applyTheme() {
-    const dark = prefersDark.matches;
+    const dark = platform.prefersDark(prefersDark.matches);
     const root = document.documentElement;
     root.dataset.theme = dark ? "dark" : "light";
     const background = getComputedStyle(root).getPropertyValue("--paper").trim();
     $("meta[name='theme-color']").content = background;
+    platform.setTheme(background);
   }
   applyTheme();
 
@@ -114,7 +114,7 @@
     const visibleBottom = dialog.getBoundingClientRect().bottom;
     bar.value = Math.max(0, Math.min(100, Math.round(100 * (visibleBottom - body.top) / Math.max(1,body.height))));
   }
-  function bookLink(id) { return "https://max.ru/se1000000160_bot?startapp=book_" + id; }
+  function bookLink(id) { return platform.bookLink(id); }
   async function copyBook() {
     if (!state.readingReady) return;
     const id = state.currentId, link = bookLink(id);
@@ -134,14 +134,9 @@
     const item = state.catalog.find(book => book.id === id);
     if (!item) return;
     const link = bookLink(id);
-    const text = "А. П. Чехов — «" + item.title + "» · ≈ " + minutesFor(item) + " мин. Читать в MAX.";
+    const text = "А. П. Чехов — «" + item.title + "» · ≈ " + minutesFor(item) + " мин. Читать в читальне.";
     try {
-      if (max?.initData && typeof max.shareMaxContent === "function") {
-        const result = await max.shareMaxContent({text, link});
-        if (result?.status === "shared" || result?.status === "cancelled") return;
-      } else if (typeof navigator.share === "function") {
-        await navigator.share({text, url:link}); return;
-      }
+      if (await platform.share(link,text)) return;
     } catch (error) { if (error?.name === "AbortError") return; }
     if (state.currentId === id && $("#reader").open) await copyBook();
   }
@@ -303,7 +298,7 @@
     $("#downloadButton").disabled=true;
     const saved=savedIds().has(item.id);$("#bookmarkButton").classList.toggle("active",saved);$("#bookmarkButton").textContent=saved?"♥":"♡";
     const dialog=$("#reader");if(!dialog.open)dialog.showModal();
-    max?.BackButton?.show?.();
+    platform.back(true);
     storage.setItem("chekhov-last-book",String(item.id));
     updateResume();
     try {
@@ -323,9 +318,9 @@
     } catch(error){if(state.readerVersion!==version || !dialog.open)return;$("#readerBody").textContent="Не удалось открыть текст. Если вы без интернета, выберите произведение в разделе «На устройстве».";$("#readerBody").classList.remove("loading");$("#downloadButton").disabled=true;}
   }
 
-  function closeReader(){const d=$("#reader");if(d.open)d.close();max?.BackButton?.hide?.();}
+  function closeReader(){const d=$("#reader");if(d.open)d.close();platform.back(false);}
   function toggleBookmark(){if(!state.currentId)return;const ids=savedIds();if(ids.has(state.currentId))ids.delete(state.currentId);else ids.add(state.currentId);persistSaved(ids);const active=ids.has(state.currentId);$("#bookmarkButton").textContent=active?"♥":"♡";$("#bookmarkButton").classList.toggle("active",active);render();notify(active?"Добавлено в закладки":"Убрано из закладок");}
-  function downloadCurrent(){const item=state.catalog.find(x=>x.id===state.currentId);const body=state.texts[state.currentId];if(!item||!body)return;if(max?.initData && max.downloadFile){max.downloadFile(new URL(item.textPath+"?edition=2",location.href).href,`chekhov-${item.id}.txt`);return;}const file=new Blob([`${item.title}\n${item.author}\n\n${body}`],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download=`chekhov-${item.id}.txt`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notify("Текст подготовлен для скачивания");}
+  function downloadCurrent(){const item=state.catalog.find(x=>x.id===state.currentId);const body=state.texts[state.currentId];if(!item||!body)return;if(platform.download(new URL(item.textPath+"?edition=2",location.href).href,`chekhov-${item.id}.txt`))return;const file=new Blob([`${item.title}\n${item.author}\n\n${body}`],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(file);const a=document.createElement("a");a.href=url;a.download=`chekhov-${item.id}.txt`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notify("Текст подготовлен для скачивания");}
 
   document.querySelectorAll(".quicklink[data-filter]").forEach(b=>b.addEventListener("click",()=>setFilter(b.dataset.filter)));
   $("#search").addEventListener("input",e=>{state.query=e.target.value;state.limit=36;if(state.query&&["audio","quotes"].includes(state.filter))setFilter("all");else render();});
@@ -335,7 +330,7 @@
   $("#closeReader").addEventListener("click",closeReader);$("#bookmarkButton").addEventListener("click",toggleBookmark);$("#downloadButton").addEventListener("click",downloadCurrent);
   $("#fontDown").addEventListener("click",()=>{state.fontSize=Math.max(16,state.fontSize-1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;updateReaderProgress();});
   $("#fontUp").addEventListener("click",()=>{state.fontSize=Math.min(28,state.fontSize+1);storage.setItem("chekhov-font-size",state.fontSize);$("#readerBody").style.fontSize=`${state.fontSize}px`;updateReaderProgress();});
-  $("#reader").addEventListener("close",()=>{state.readingReady=false;state.readerVersion++;max?.BackButton?.hide?.();});
+  $("#reader").addEventListener("close",()=>{state.readingReady=false;state.readerVersion++;platform.back(false);});
   $("#randomBook").addEventListener("click", randomUnread);
   $("#markRead").addEventListener("click", toggleRead);
   $("#shareBook").addEventListener("click", shareCurrent);
@@ -430,8 +425,7 @@
 
   function openInitialSelection(calendar) {
     const query = new URLSearchParams(location.search);
-    const bridgeData = new URLSearchParams(location.hash.slice(1)).get("WebAppData");
-    const startParam = max?.initDataUnsafe?.start_param || query.get("WebAppStartParam") || new URLSearchParams(bridgeData || "").get("start_param") || "";
+    const startParam = platform.startParam();
     const day = editionDate();
     renderWeekend(calendar, day);
     renderRecent(calendar, day);
