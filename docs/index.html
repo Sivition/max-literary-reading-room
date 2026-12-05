@@ -7,10 +7,10 @@
   <meta name="description" content="Читательская библиотека произведений и писем Антона Павловича Чехова.">
   <title>Чехов в деталях — читальня</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%232b5146'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='38' fill='%23f5f2ea' font-family='Georgia'%3EЧ%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=11">
-  <script async id="max-bridge" src="https://st.max.ru/js/max-web-app.js"></script>
-  <script defer src="offline.js?v=11"></script>
-  <script defer src="app.js?v=11"></script>
+  <link rel="stylesheet" href="styles.css?v=12">
+  <script defer src="platform.js?v=12"></script>
+  <script defer src="offline.js?v=12"></script>
+  <script defer src="app.js?v=12"></script>
 </head>
 <body>
   <div class="page-shell">
@@ -148,7 +148,7 @@
         <button type="button" id="markRead" aria-pressed="false">Отметить прочитанным</button>
         <button type="button" id="shareBook">Поделиться рассказом</button>
         <button type="button" id="copyBookLink">Скопировать ссылку</button>
-        <a href="https://max.ru/channel_chehov_books" target="_blank" rel="noopener noreferrer">Канал «Чехов в деталях»</a>
+        <a id="readerChannel" href="https://max.ru/channel_chehov_books" target="_blank" rel="noopener noreferrer">Канал «Чехов в деталях»</a>
         <input id="manualShareLink" type="text" readonly hidden aria-label="Ссылка на произведение">
         <p id="offlineStatus" class="offline-status" role="status"></p>
         <p id="readerActionStatus" role="status" aria-live="polite"></p>
