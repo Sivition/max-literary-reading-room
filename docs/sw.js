@@ -1,7 +1,7 @@
 /* Offline shell only; book texts and metadata are stored by offline.js in IndexedDB. */
-const SHELL = "max-chekhov-shell-v11";
+const SHELL = "max-chekhov-shell-v12";
 const root = self.registration.scope;
-const shell = ["index.html","styles.css?v=11","offline.js?v=11","app.js?v=11","chekhov.jpg"];
+const shell = ["index.html","styles.css?v=12","platform.js?v=12","offline.js?v=12","app.js?v=12","chekhov.jpg"];
 const urls = new Set(shell.map(path=>new URL(path,root).href));
 const index = new URL("index.html",root).href;
 self.addEventListener("install",event=>{
