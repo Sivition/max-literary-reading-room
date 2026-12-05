@@ -50,6 +50,21 @@ jobs:
           assert all(x.startswith(('migration/','docs/preview/telegram/','.github/workflows/chekhov-')) for x in changed),changed
           print('Prototype syntax, legacy artwork, unique IDs, separate storage, exact catalog SHA and unchanged production verified.')
           PY
+      - name: Install browser test driver
+        run: |
+          python3 -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python3 -m playwright install --with-deps chromium; fi
+      - name: Mobile-size Chromium regression
+        run: python3 migration/test_preview.py
+      - name: Upload visual test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chekhov-preview-screenshots
+          path: .preview-test/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: chekhov-phone-preview-site
