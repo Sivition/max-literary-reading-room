@@ -1,0 +1,33 @@
+name: Synchronized publication
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: JSON command for the allowlisted channel pair
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: chekhov-max-daily
+  cancel-in-progress: false
+jobs:
+  command:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test channel routing and duplicate protection
+        run: python3 -m unittest discover -s editorial -p test_sync_publish.py -v
+      - name: Run publication command
+        env:
+          GH_LEDGER_TOKEN: ${{ github.token }}
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          TG_CHEKHOV_BOT_TOKEN: ${{ secrets.TG_CHEKHOV_BOT_TOKEN }}
+          SYNC_COMMAND: ${{ inputs.command }}
+        run: python3 editorial/sync_publish.py
