@@ -46,6 +46,7 @@ jobs:
         run: |
           python3 migration/test_preview.py
           python3 release/test_drafts.py --wells .drafts/wells --christie .drafts/christie --bundle .shared-release
+          python3 migration/test_legacy_origin.py
       - uses: actions/upload-artifact@v4
         with:
           name: shared-reader-release

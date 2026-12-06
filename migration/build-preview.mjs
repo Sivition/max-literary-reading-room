@@ -3,15 +3,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-function buildPreview(input){
+const previewUrl = "https://sivition.github.io/max-literary-reading-room/preview/telegram/";
+const legacyUrl = "https://chekhov-reading-room.melodicmandrill16.chatgpt.site/";
+function buildTelegram(input,{isolated}){
   const rep=(s,a,b)=>{if(s.split(a).length!==2)throw new Error("Missing/nonunique: "+a.slice(0,120));return s.replace(a,b)};
   let html=input["index.html"], platform=input["platform.js"], offline=input["offline.js"], app=input["app.js"];
-  platform=rep(platform,'publicApp:"https://sivition.github.io/max-literary-reading-room/"','publicApp:"https://sivition.github.io/max-literary-reading-room/preview/telegram/"');
-  platform=rep(platform,'if(q.get("platform")==="telegram"','if((location.pathname||"").includes("/preview/telegram/") || q.get("platform")==="telegram"');
-  offline=rep(offline,'const DB = "max-chekhov-library-v1"','const DB = "chekhov-telegram-preview-v1"');
-  offline=rep(offline,'  const BOOK_PREFIX','  const assetUrl = value => new URL(value, new URL("../../",location.href)).href;\n  const BOOK_PREFIX');
-  offline=rep(offline,'fetch(item.textPath + "?edition=" + EDITION)','fetch(assetUrl(item.textPath + "?edition=" + EDITION))');
-  offline=rep(offline,'fetch(url,{cache:"no-cache",signal:controller.signal})','fetch(assetUrl(url),{cache:"no-cache",signal:controller.signal})');
+  platform=rep(platform,'publicApp:"https://sivition.github.io/max-literary-reading-room/"',`publicApp:"${isolated?previewUrl:legacyUrl}"`);
+  platform=isolated
+    ? rep(platform,'if(q.get("platform")==="telegram"','if((location.pathname||"").includes("/preview/telegram/") || q.get("platform")==="telegram"')
+    : rep(platform,'    return "max";\n  }\n  function launchParam','    return "telegram";\n  }\n  function launchParam');
+  offline=rep(offline,'const DB = "max-chekhov-library-v1"',`const DB = "${isolated?"chekhov-telegram-preview-v1":"chekhov-telegram-library-v1"}"`);
+  if(isolated){
+    offline=rep(offline,'  const BOOK_PREFIX','  const assetUrl = value => new URL(value, new URL("../../",location.href)).href;\n  const BOOK_PREFIX');
+    offline=rep(offline,'fetch(item.textPath + "?edition=" + EDITION)','fetch(assetUrl(item.textPath + "?edition=" + EDITION))');
+    offline=rep(offline,'fetch(url,{cache:"no-cache",signal:controller.signal})','fetch(assetUrl(url),{cache:"no-cache",signal:controller.signal})');
+  }
   app=rep(app,'offline:"На устройстве"}','offline:"На устройстве",audio:"Аудиозаписи"}');
   app=rep(app,'  const memory = new Map();',`  const audioTracks = [
     {title:"Ванька", detail:"Читает Ю. Гуржий", duration:"10:12", message:13},
@@ -19,10 +25,12 @@ function buildPreview(input){
     {title:"Крыжовник", detail:"Антон Чехов", duration:"35:33", message:25},
     {title:"О любви", detail:"Антон Чехов", duration:"32:35", message:28}
   ];
-  const memory = new Map();
-  const storageKey = key => "chekhov-preview:" + key;`);
-  app=rep(app,'window.localStorage.getItem(key)','window.localStorage.getItem(storageKey(key))');
-  app=rep(app,'window.localStorage.setItem(key,value)','window.localStorage.setItem(storageKey(key),value)');
+  const memory = new Map();${isolated?'\n  const storageKey = key => "chekhov-preview:" + key;':''}`);
+  if(isolated){
+    app=rep(app,'window.localStorage.getItem(key)','window.localStorage.getItem(storageKey(key))');
+    app=rep(app,'window.localStorage.setItem(key,value)','window.localStorage.setItem(storageKey(key),value)');
+    app=rep(app,'new URL(item.textPath+"?edition=2",location.href).href','new URL(item.textPath+"?edition=2",new URL("../../",location.href)).href');
+  }
   app=rep(app,'$("#countQuotes").textContent = quoteCards.length;','$("#countQuotes").textContent = quoteCards.length;\n    $("#countAudio").textContent = audioTracks.length;');
   app=rep(app,'    if (state.filter === "quotes") {',`    if (state.filter === "audio") {
       const tracks=audioTracks.filter(x=>!q || (x.title+" "+x.detail).toLocaleLowerCase("ru").includes(q));
@@ -50,15 +58,16 @@ function buildPreview(input){
       return tracks.length;
     }
     if (state.filter === "quotes") {`);
-  app=rep(app,'new URL(item.textPath+"?edition=2",location.href).href','new URL(item.textPath+"?edition=2",new URL("../../",location.href)).href');
-  html=rep(html,'<title>Чехов в деталях — читальня</title>','<meta name="robots" content="noindex,nofollow">\n  <title>Чехов — тестовая читальня</title>');
-  html=rep(html,'<link rel="stylesheet" href="styles.css?v=12">','<link rel="stylesheet" href="../../styles.css?v=12">');
+  html=rep(html,'<title>Чехов в деталях — читальня</title>',isolated
+    ? '<meta name="robots" content="noindex,nofollow">\n  <title>Чехов — тестовая читальня</title>'
+    : '<title>Чехов — читательская библиотека</title>');
+  if(isolated)html=rep(html,'<link rel="stylesheet" href="styles.css?v=12">','<link rel="stylesheet" href="../../styles.css?v=12">');
   html=rep(html,`  <script defer src="platform.js?v=12"></script>
   <script defer src="offline.js?v=12"></script>
   <script defer src="shared/reader-ui.js?v=1"></script>
   <script defer src="app.js?v=13"></script>`,``);
   html=rep(html,'<span><strong>Чехов в деталях</strong><small>литературная читальня</small></span>','<span><strong>Чехов</strong><small>читательская библиотека</small></span>');
-  html=rep(html,`    <main>
+  if(isolated)html=rep(html,`    <main>
       <section class="welcome" id="welcome">`,`    <main>
       <p class="preview-notice" role="note">Тестовая версия · данные чтения сохраняются отдельно</p>
       <section class="welcome" id="welcome">`);
@@ -104,6 +113,26 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const readSource = file => fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n");
 const input=Object.fromEntries(["index.html","platform.js","offline.js","shared/reader-ui.js","app.js"].map(n=>[n,readSource(path.join(root,"docs",n))]));
 const out=path.join(root,"docs/preview/telegram/index.html");
-const preview=buildPreview(input);
-if(process.argv.includes("--check")){if(readSource(out)!==preview)throw Error("Generated preview does not match shared sources");console.log("Preview is reproducible");}
+const [command, destination]=process.argv.slice(2);
+if(command==="--legacy-dir"){
+  if(!destination)throw Error("Supply a new output directory for the Telegram build");
+  const output=path.resolve(destination);
+  if(fs.existsSync(output))throw Error("Output already exists: "+output);
+  const docs=path.join(root,"docs");
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  const scratch=fs.mkdtempSync(path.join(path.dirname(output),".chekhov-telegram-"));
+  fs.writeFileSync(path.join(scratch,"index.html"),buildTelegram(input,{isolated:false}));
+  const worker=readSource(path.join(docs,"preview/telegram/sw.js"))
+    .replace("Temporary preview scope. Never touches production caches.","Offline shell for the existing Telegram origin.")
+    .replaceAll("chekhov-telegram-preview-shell-","chekhov-telegram-shell-")
+    .replace("../../styles.css","styles.css");
+  fs.writeFileSync(path.join(scratch,"sw.js"),worker);
+  fs.copyFileSync(path.join(docs,"styles.css"),path.join(scratch,"styles.css"));
+  fs.cpSync(path.join(docs,"data"),path.join(scratch,"data"),{recursive:true});
+  fs.renameSync(scratch,output);
+  console.log("Built the Telegram reader for its existing origin in "+output);
+  process.exit(0);
+}
+const preview=buildTelegram(input,{isolated:true});
+if(command==="--check"){if(readSource(out)!==preview)throw Error("Generated preview does not match shared sources");console.log("Preview is reproducible");}
 else{fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,preview);}

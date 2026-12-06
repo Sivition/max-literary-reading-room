@@ -30,7 +30,14 @@ python release/prepare.py --wells ../wells-stage --christie ../christie-stage --
 node --test tests/platform.test.cjs ../shared-release-v1/shared/reader-ui.test.cjs
 python migration/test_preview.py
 python release/test_drafts.py --wells ../wells-stage --christie ../christie-stage --bundle ../shared-release-v1
+python migration/test_legacy_origin.py
 ```
+
+## Чехов на прежнем адресе Telegram
+
+Проверка хостинга подтвердила доступ владельца к текущему сайту версии 6. Его адрес `https://chekhov-reading-room.melodicmandrill16.chatgpt.site/` можно сохранить при обновлении. Команда `node migration/build-preview.mjs --legacy-dir ../chekhov-telegram-candidate` собирает отдельного кандидата для этого адреса из того же исходника. Прототип продолжает использовать своё хранилище, а кандидат читает прежние ключи закладок, шрифта, последней книги и позиции. Каталог и 620 текстов кандидата сравниваются с исходными побайтово.
+
+Тест открывает старую ссылку с записями, созданными до обновления, в той же области хранения. Он проверяет точную сохранённую позицию, шрифт, закладку, повторное открытие без сети и четыре старые аудиоссылки. Кандидат пока собран и проверен в браузере. Перед размещением на прежнем адресе остаются проверка внутри Telegram на телефоне и подтверждение настроек существующего Mini App. Архив выпуска общего интерфейса содержит только код. Сборка для прежнего адреса создаётся отдельно локальной командой.
 
 ## Порядок продолжения
 
