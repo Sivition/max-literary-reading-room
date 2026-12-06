@@ -4,6 +4,8 @@ on:
     branches: [main, multiplatform-reader-v12]
     paths:
       - 'docs/**'
+      - 'shared/**'
+      - 'release/build_runtime.mjs'
       - 'tests/platform.test.cjs'
       - '.github/workflows/reader-platform-checks.yml'
   workflow_dispatch:
@@ -21,4 +23,5 @@ jobs:
           node --check docs/app.js
           node --check docs/offline.js
           node --check docs/sw.js
+          node release/build_runtime.mjs --check
           node tests/platform.test.cjs
