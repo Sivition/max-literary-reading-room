@@ -79,7 +79,7 @@
   function updateReadingStats() {
     const {read,total,percent} = readerUI.stats(state.catalog.filter(item => item.available),readIds());
     $("#readingStats").hidden = !total;
-    $("#readingStatsText").textContent = "Прочитано: " + read + " из " + total + " · " + percent + "%";
+    $("#readingStatsText").textContent = readerUI.statsText({read,total,percent});
     $("#collectionProgress").max = Math.max(1,total);
     $("#collectionProgress").value = read;
     $("#readFilter").setAttribute("aria-pressed", String(state.readOnly));
@@ -87,7 +87,7 @@
   function updateReadButton() {
     const done = readIds().has(state.currentId);
     const button = $("#markRead");
-    button.textContent = done ? "Прочитано · отменить" : "Отметить прочитанным";
+    button.textContent = done ? readerUI.labels.undoRead : readerUI.labels.markRead;
     button.setAttribute("aria-pressed", String(done));
   }
   function toggleRead() {

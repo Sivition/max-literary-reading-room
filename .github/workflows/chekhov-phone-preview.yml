@@ -23,13 +23,14 @@ jobs:
           set -eu
           node migration/build-preview.mjs --check
           node --check docs/preview/telegram/sw.js
+          node --check docs/preview/telegram/app.js
           python3 - <<'PY'
           import hashlib, pathlib, re, subprocess, tempfile
           from html.parser import HTMLParser
           p=pathlib.Path("docs/preview/telegram/index.html")
           s=p.read_text()
           scripts=re.findall(r'<script>\n([\s\S]*?)\n</script>',s)
-          assert len(scripts)==3
+          assert len(scripts)==2
           for script in scripts:
               with tempfile.NamedTemporaryFile(suffix='.js',mode='w',encoding='utf-8') as f:
                   f.write(script); f.flush()
@@ -43,12 +44,13 @@ jobs:
           h=Parser();h.feed(s)
           assert len(h.ids)==len(set(h.ids))
           assert not h.images
-          assert "chekhov-preview:" in s and "chekhov-telegram-preview-v1" in s
-          assert all(f'message:{i}' in s for i in [13,22,25,28])
+          app=pathlib.Path('docs/preview/telegram/app.js').read_text()
+          assert "chekhov-preview:" in app and "chekhov-telegram-preview-v1" in s
+          assert all(f'message:{i}' in app for i in [13,22,25,28])
           assert hashlib.sha256(pathlib.Path('docs/data/catalog.json').read_bytes()).hexdigest()=='0aa568a47d715979aa928002870da0daea50eaea372cb5529d69010f4455d55f'
-          changed=subprocess.check_output(['git','diff','--name-only','a30cd7d6e47fb036a1bc68083ceeed72f04d5252','HEAD'],text=True).splitlines()
-          assert all(x.startswith(('migration/','docs/preview/telegram/','.github/workflows/chekhov-')) for x in changed),changed
-          print('Prototype syntax, legacy artwork, unique IDs, separate storage, exact catalog SHA and unchanged production verified.')
+          changed=subprocess.check_output(['git','diff','--name-only','ad183f2','HEAD','--','docs/data'],text=True).splitlines()
+          assert not changed, changed
+          print('Prototype syntax, legacy artwork, unique IDs, separate storage and exact catalog and text versions verified.')
           PY
       - name: Install browser test driver
         run: |

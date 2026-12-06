@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from runtime_fixture import HUB, LABEL, connect
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +23,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 def verify(browser, base):
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    remote_asset = connect(context)
     context.route("https://telegram.org/**", lambda route: route.abort())
     context.route(base + "old-reader-test", lambda route: route.fulfill(
         content_type="text/html", body="<!doctype html><title>Old reader origin test</title>"))
@@ -36,6 +38,8 @@ def verify(browser, base):
     page.goto(base + "?book=225")
     expect(page.locator("#readerTitle")).to_have_text("Жалобная книга")
     expect(page.locator("#bookmarkButton")).to_have_text("♥")
+    expect(page.locator("#markRead")).to_have_text(LABEL)
+    expect(page.locator("html")).to_have_attribute("data-reader-release", remote_asset)
     expect(page.locator("#readerBody")).to_have_css("font-size", "24px")
     page.wait_for_function('document.querySelector("#reader").scrollTop === 350')
     assert page.evaluate("ReaderPlatform.platform") == "telegram"
@@ -44,10 +48,12 @@ def verify(browser, base):
     assert page.locator(".preview-notice").count() == 0
     expect(page.locator("#offlineStatus")).to_contain_text("сохранён на устройстве")
     page.wait_for_function("!!navigator.serviceWorker.controller")
+    context.unroute(HUB + "**")
     context.set_offline(True)
     page.reload(wait_until="domcontentloaded")
     expect(page.locator("#readerTitle")).to_have_text("Жалобная книга")
     expect(page.locator("#bookmarkButton")).to_have_text("♥")
+    expect(page.locator("html")).to_have_attribute("data-reader-release", "local")
     context.set_offline(False)
 
     page.goto(base + "?tgWebAppStartParam=section_audio")

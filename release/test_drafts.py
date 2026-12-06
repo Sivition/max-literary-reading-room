@@ -3,12 +3,16 @@
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
 from prepare import REGISTRY
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "migration"))
+from runtime_fixture import LABEL, connect
 
 
 BOOK = {
@@ -35,7 +39,7 @@ def test_draft(browser, author, directory, bundle):
         paths = {"/": bundle / "overlays" / author / "index.html"}
         for path in ("app.js", "edition-reader.js", "styles.css"):
             paths["/" + path] = directory / path
-        for path in ("reader-ui.js", "reader-ui.css"):
+        for path in ("reader-ui.js", "reader-ui.css", "reader-boot.js"):
             paths["/shared/" + path] = bundle / "shared" / path
         if url.path in paths and paths[url.path].is_file():
             return route.fulfill(path=paths[url.path])
@@ -46,6 +50,7 @@ def test_draft(browser, author, directory, bundle):
         return route.fulfill(status=404, body="Unavailable in this test fixture")
 
     context.route("**/*", serve)
+    remote_asset = connect(context)
     page = context.new_page()
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("request", lambda request: requests.append(urlsplit(request.url).path))
@@ -56,6 +61,8 @@ def test_draft(browser, author, directory, bundle):
     page.get_by_role("button", name="Случайное непрочитанное").click()
     expect(page.locator("#book-text")).to_contain_text("Синтетический абзац")
     expect(page.locator(".reader-ui-progress")).to_be_visible()
+    expect(page.locator(".reader-ui-finish button")).to_have_text(LABEL)
+    expect(page.locator("html")).to_have_attribute("data-reader-release", remote_asset)
     page.locator(".reader-ui-finish button").click()
     expect(page.locator("#book-details [data-reader-read-id]")).to_have_attribute("aria-pressed", "true")
     page.goto(ORIGIN + "?book=99001")

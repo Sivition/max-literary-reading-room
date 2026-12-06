@@ -22,8 +22,8 @@ PROTECTED_FUNCTIONS = (
     "openLink", "downloadEdition", "changeRoute", "route",
 )
 CHEKHOV_SITE_CHANGES = {
-    "docs/app.js", "docs/index.html", "docs/shared/reader-ui.js", "docs/sw.js",
-    "docs/preview/telegram/index.html", "docs/preview/telegram/sw.js",
+    "docs/app.js", "docs/index.html", "docs/shared/reader-ui.js", "docs/shared/reader-boot.js", "docs/sw.js",
+    "docs/preview/telegram/index.html", "docs/preview/telegram/sw.js", "docs/preview/telegram/app.js",
 }
 
 
@@ -62,7 +62,9 @@ def guard_chekhov():
                       ".github/workflows/chekhov-daily.yml").decode().splitlines())
     new = set(git(ROOT, "ls-files", "--others", "--exclude-standard", "--", "docs",
                   "editorial").decode().splitlines())
-    require(changed | new <= CHEKHOV_SITE_CHANGES, "Chekhov: content, platform or editorial files changed")
+    for file in (changed | new) - CHEKHOV_SITE_CHANGES:
+        require(re.fullmatch(r"docs/reader-runtime/(?:current\.json|reader-[a-f0-9]{64}\.js)", file),
+                f"Chekhov: protected file changed: {file}")
     catalog = (ROOT / "docs/data/catalog.json").read_bytes()
     require(sha(catalog) == REGISTRY["chekhov"]["catalog_sha256"], "Chekhov: catalog bytes changed")
     books = json.loads(catalog)
@@ -101,6 +103,11 @@ def guard_draft(directory, data, assets):
         require(replacements == 1, f"{data['repo']}: expected one {extension} asset reference")
     require(html.index(f"shared/reader-ui.js?v={REGISTRY['version']}") < html.index("app.js?v="),
             f"{data['repo']}: shared script must precede the app")
+    html, count = re.subn(r'<script src="shared/reader-ui\.js\?v=\d+" defer></script>\n'
+                         r'<script src="(app\.js\?v=[a-z0-9-]+)" defer></script>',
+                         rf'<script src="shared/reader-boot.js?v=1" defer data-fallback="shared/reader-ui.js?v={REGISTRY["version"]}" '
+                         r'data-app="\1" data-layout="editions"></script>', html)
+    require(count == 1, f"{data['repo']}: could not wire the shared loader")
     return html.encode("utf-8")
 
 
@@ -114,6 +121,12 @@ def build(drafts, destination):
     require(f'shared/reader-ui.js?v={version}"' in index and f'shared/reader-ui.js?v={version}"' in worker,
             "Chekhov: shared asset version must match HTML and offline shell")
     files = {f"shared/{name}": content for name, content in assets.items()}
+    files["shared/reader-boot.js"] = (ROOT / "docs/shared/reader-boot.js").read_bytes().replace(b"\r\n", b"\n")
+    current = (ROOT / "docs/reader-runtime/current.json").read_bytes()
+    asset = json.loads(current)["asset"]
+    require(re.fullmatch(r"reader-[a-f0-9]{64}\.js", asset), "Invalid published asset name")
+    files["runtime/current.json"] = current.replace(b"\r\n", b"\n")
+    files["runtime/" + asset] = (ROOT / "docs/reader-runtime" / asset).read_bytes().replace(b"\r\n", b"\n")
     for name, directory in drafts.items():
         data = REGISTRY["telegram_drafts"][name]
         files[f"overlays/{name}/index.html"] = guard_draft(directory, data, assets)

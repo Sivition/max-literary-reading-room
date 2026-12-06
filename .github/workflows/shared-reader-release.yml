@@ -28,8 +28,11 @@ jobs:
           PY
       - name: Verify preserved files and assemble a single release
         run: |
+          node release/build_runtime.mjs --check
           python3 release/prepare.py --wells .drafts/wells --christie .drafts/christie --out .shared-release
           node --check docs/app.js
+          node --check docs/shared/reader-boot.js
+          node --check docs/preview/telegram/app.js
           node --check docs/sw.js
           node --check docs/preview/telegram/sw.js
           node --test tests/platform.test.cjs .shared-release/shared/reader-ui.test.cjs

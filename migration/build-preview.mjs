@@ -64,8 +64,7 @@ function buildTelegram(input,{isolated}){
   if(isolated)html=rep(html,'<link rel="stylesheet" href="styles.css?v=12">','<link rel="stylesheet" href="../../styles.css?v=12">');
   html=rep(html,`  <script defer src="platform.js?v=12"></script>
   <script defer src="offline.js?v=12"></script>
-  <script defer src="shared/reader-ui.js?v=1"></script>
-  <script defer src="app.js?v=13"></script>`,``);
+  <script defer src="shared/reader-boot.js?v=1" data-fallback="shared/reader-ui.js?v=2" data-app="app.js?v=14"></script>`,``);
   html=rep(html,'<span><strong>Чехов в деталях</strong><small>литературная читальня</small></span>','<span><strong>Чехов</strong><small>читательская библиотека</small></span>');
   if(isolated)html=rep(html,`    <main>
       <section class="welcome" id="welcome">`,`    <main>
@@ -98,21 +97,21 @@ function buildTelegram(input,{isolated}){
 @media(max-width:650px){.welcome{grid-template-columns:minmax(0,1fr) 100px}.welcome .legacy-art{align-self:start;margin-top:8px}.legacy-art .book{box-shadow:2px 3px 6px rgba(39,49,41,.19);border-radius:3px 5px 5px 3px}}
 @media(max-width:340px){.welcome{grid-template-columns:minmax(0,1fr) 76px}}
 `;
-  // Scripts are from repository source, not third-party page content. Separate script blocks preserve lexical scope.
+  // Keep the platform and offline adapters ready before the shared loader starts.
   const safe=s=>{if(/<\/script/i.test(s))throw Error("Unexpected script end");return s};
+  const assetBase=isolated?"../../":"";
   html=rep(html,'</head>',`<style>\n${css}</style>\n</head>`);
   html=rep(html,'</body>',`<!-- Generated from the Chekhov reader; do not edit this snapshot by hand. -->
 <script>\n${safe(platform)}\n</script>
 <script>\n${safe(offline)}\n</script>
-<script>\n${safe(input["shared/reader-ui.js"])}\n</script>
-<script>\n${safe(app)}\n</script>
+<script defer src="${assetBase}shared/reader-boot.js?v=1" data-fallback="${assetBase}shared/reader-ui.js?v=2" data-app="app.js?v=14"></script>
 </body>`);
-  return html;
+  return {"index.html":html,"app.js":app};
 }
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const readSource = file => fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n");
-const input=Object.fromEntries(["index.html","platform.js","offline.js","shared/reader-ui.js","app.js"].map(n=>[n,readSource(path.join(root,"docs",n))]));
-const out=path.join(root,"docs/preview/telegram/index.html");
+const input=Object.fromEntries(["index.html","platform.js","offline.js","app.js"].map(n=>[n,readSource(path.join(root,"docs",n))]));
+const out=path.join(root,"docs/preview/telegram");
 const [command, destination]=process.argv.slice(2);
 if(command==="--legacy-dir"){
   if(!destination)throw Error("Supply a new output directory for the Telegram build");
@@ -121,18 +120,24 @@ if(command==="--legacy-dir"){
   const docs=path.join(root,"docs");
   fs.mkdirSync(path.dirname(output),{recursive:true});
   const scratch=fs.mkdtempSync(path.join(path.dirname(output),".chekhov-telegram-"));
-  fs.writeFileSync(path.join(scratch,"index.html"),buildTelegram(input,{isolated:false}));
+  for(const [file, contents] of Object.entries(buildTelegram(input,{isolated:false}))) fs.writeFileSync(path.join(scratch,file),contents);
   const worker=readSource(path.join(docs,"preview/telegram/sw.js"))
     .replace("Temporary preview scope. Never touches production caches.","Offline shell for the existing Telegram origin.")
     .replaceAll("chekhov-telegram-preview-shell-","chekhov-telegram-shell-")
-    .replace("../../styles.css","styles.css");
+    .replaceAll("../../","");
   fs.writeFileSync(path.join(scratch,"sw.js"),worker);
   fs.copyFileSync(path.join(docs,"styles.css"),path.join(scratch,"styles.css"));
+  fs.cpSync(path.join(docs,"shared"),path.join(scratch,"shared"),{recursive:true});
   fs.cpSync(path.join(docs,"data"),path.join(scratch,"data"),{recursive:true});
   fs.renameSync(scratch,output);
   console.log("Built the Telegram reader for its existing origin in "+output);
   process.exit(0);
 }
 const preview=buildTelegram(input,{isolated:true});
-if(command==="--check"){if(readSource(out)!==preview)throw Error("Generated preview does not match shared sources");console.log("Preview is reproducible");}
-else{fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,preview);}
+if(command!=="--check")fs.mkdirSync(out,{recursive:true});
+for(const [file, contents] of Object.entries(preview)){
+  const target=path.join(out,file);
+  if(command!=="--check")fs.writeFileSync(target,contents);
+  else if(readSource(target)!==contents)throw Error(`Generated preview does not match shared sources: ${file}`);
+}
+if(command==="--check")console.log("Preview is reproducible");

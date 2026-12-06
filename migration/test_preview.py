@@ -1,7 +1,8 @@
 """Browser regression checks for the isolated Telegram prototype."""
 import http.server, threading, functools, pathlib, json, shutil
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+from runtime_fixture import HUB, LABEL, connect
 repo=pathlib.Path(__file__).resolve().parents[1]
 checks=[]
 def ok(name,cond):
@@ -24,6 +25,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,dir
         if chrome: options["executable_path"]=chrome
         browser=p.chromium.launch(**options)
         ctx=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1,locale="ru-RU",color_scheme="light")
+        remote_asset=connect(ctx)
         ctx.route("https://telegram.org/**",lambda r:r.abort())
         page=ctx.new_page()
         errors=[]
@@ -39,6 +41,8 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,dir
         page.locator("#readerFinish").wait_for(state="visible",timeout=15000)
         ok("legacy book route 225",page.locator("#readerTitle").inner_text()=="Жалобная книга")
         ok("text loaded",len(page.locator("#readerBody").inner_text())>200)
+        expect(page.locator("#markRead")).to_have_text(LABEL)
+        ok("Telegram preview loads a shared update",page.locator("html").get_attribute("data-reader-release")==remote_asset)
         page.locator("#bookmarkButton").click()
         ok("bookmark",page.locator("#bookmarkButton").inner_text()=="♥")
         font=page.locator("#readerBody").evaluate("(e)=>parseFloat(getComputedStyle(e).fontSize)")
@@ -69,6 +73,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,dir
         page.locator("#closeReader").click()
         page.wait_for_function("!!navigator.serviceWorker.controller",timeout=10000)
         ok("preview service worker own scope",page.evaluate('navigator.serviceWorker.controller.scriptURL.endsWith("/preview/telegram/sw.js")'))
+        ctx.unroute(HUB+"**")
         ctx.set_offline(True)
         page.goto(url+"?book=225",wait_until="domcontentloaded")
         page.locator("#readerFinish").wait_for(state="visible",timeout=15000)
@@ -83,6 +88,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,dir
         ok("no uncaught JavaScript errors",not errors)
         ctx.close()
         ctx=browser.new_context(viewport={"width":320,"height":700},is_mobile=True,has_touch=True,device_scale_factor=1,color_scheme="light")
+        ctx.route(HUB+"**",lambda route:route.abort())
         ctx.route("https://telegram.org/**",lambda r:r.fulfill(status=200,content_type="application/javascript",body='window.Telegram={WebApp:{initData:"mock",initDataUnsafe:{start_param:"book_225"},colorScheme:"dark",ready(){},expand(){},BackButton:{show(){window.__shown=true},hide(){window.__shown=false},onClick(fn){window.__back=fn}},onEvent(){},setHeaderColor(){},setBackgroundColor(){},openTelegramLink(u){window.__link=u}}};'))
         page=ctx.new_page()
         page.goto(url+"?tgWebAppStartParam=book_225")
@@ -98,20 +104,32 @@ with http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,dir
         page.screenshot(path=str(screenshots/"small.png"))
         ctx.close()
         ctx=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        remote_asset=connect(ctx)
         page=ctx.new_page()
         page.on("pageerror",lambda e:errors.append(str(e)))
         root=url.split("preview/telegram/")[0]
         page.goto(root+"?book=225")
         page.locator("#readerFinish").wait_for(state="visible",timeout=15000)
         ok("MAX loads the shared UI and existing deep link",page.evaluate("typeof ReaderUI.stats==='function'") and page.locator("#readerTitle").inner_text()=="Жалобная книга")
+        expect(page.locator("#markRead")).to_have_text(LABEL)
+        ok("MAX loads the same shared update",page.locator("html").get_attribute("data-reader-release")==remote_asset)
         page.locator("#markRead").click()
         page.wait_for_function("!!navigator.serviceWorker.controller")
         ok("MAX and preview read marks use separate keys",page.evaluate('localStorage.getItem("chekhov-read-v1")==="[225]" && localStorage.getItem("chekhov-preview:chekhov-read-v1")===null'))
         page.wait_for_function('document.querySelector("#offlineStatus").textContent.includes("сохранён на устройстве")')
+        ctx.unroute(HUB+"**")
         ctx.set_offline(True)
         page.goto(root+"?book=225",wait_until="domcontentloaded")
         page.locator("#readerFinish").wait_for(state="visible",timeout=15000)
         ok("MAX loads the shared UI, old mark and book offline",page.locator("#readerTitle").inner_text()=="Жалобная книга" and page.locator("#markRead").get_attribute("aria-pressed")=="true" and not errors)
+        ok("MAX falls back to local UI when offline",page.locator("html").get_attribute("data-reader-release")=="local")
+        ctx.close()
+        ctx=browser.new_context()
+        connect(ctx,broken=True)
+        page=ctx.new_page()
+        page.goto(root+"?book=225")
+        expect(page.locator("#markRead")).to_have_text("Отметить прочитанным")
+        ok("Browser rejects modified shared bytes and opens local fallback",page.locator("html").get_attribute("data-reader-release")=="local")
         ctx.close()
         browser.close()
     srv.shutdown()
