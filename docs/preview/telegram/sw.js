@@ -1,5 +1,5 @@
 /* Temporary preview scope. Never touches production caches. */
-const CACHE="chekhov-telegram-preview-shell-v1";
+const CACHE="chekhov-telegram-preview-shell-v2";
 const root=self.registration.scope;
 const index=new URL("index.html",root).href;
 const shell=[index,new URL("../../styles.css?v=12",root).href];

@@ -1,4 +1,4 @@
-// Build an isolated, temporary Telegram prototype from the shared v12 source.
+// Build an isolated Telegram prototype from the Chekhov reader source.
 // This is not a second production reader. Do not edit the generated HTML.
 import fs from "node:fs";
 import path from "node:path";
@@ -55,7 +55,8 @@ function buildPreview(input){
   html=rep(html,'<link rel="stylesheet" href="styles.css?v=12">','<link rel="stylesheet" href="../../styles.css?v=12">');
   html=rep(html,`  <script defer src="platform.js?v=12"></script>
   <script defer src="offline.js?v=12"></script>
-  <script defer src="app.js?v=12"></script>`,``);
+  <script defer src="shared/reader-ui.js?v=1"></script>
+  <script defer src="app.js?v=13"></script>`,``);
   html=rep(html,'<span><strong>Чехов в деталях</strong><small>литературная читальня</small></span>','<span><strong>Чехов</strong><small>читательская библиотека</small></span>');
   html=rep(html,`    <main>
       <section class="welcome" id="welcome">`,`    <main>
@@ -91,16 +92,18 @@ function buildPreview(input){
   // Scripts are from repository source, not third-party page content. Separate script blocks preserve lexical scope.
   const safe=s=>{if(/<\/script/i.test(s))throw Error("Unexpected script end");return s};
   html=rep(html,'</head>',`<style>\n${css}</style>\n</head>`);
-  html=rep(html,'</body>',`<!-- Generated from v12 core; do not edit this snapshot by hand. -->
+  html=rep(html,'</body>',`<!-- Generated from the Chekhov reader; do not edit this snapshot by hand. -->
 <script>\n${safe(platform)}\n</script>
 <script>\n${safe(offline)}\n</script>
+<script>\n${safe(input["shared/reader-ui.js"])}\n</script>
 <script>\n${safe(app)}\n</script>
 </body>`);
   return html;
 }
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
-const input=Object.fromEntries(["index.html","platform.js","offline.js","app.js"].map(n=>[n,fs.readFileSync(path.join(root,"docs",n),"utf8")]));
+const readSource = file => fs.readFileSync(file,"utf8").replace(/\r\n/g,"\n");
+const input=Object.fromEntries(["index.html","platform.js","offline.js","shared/reader-ui.js","app.js"].map(n=>[n,readSource(path.join(root,"docs",n))]));
 const out=path.join(root,"docs/preview/telegram/index.html");
 const preview=buildPreview(input);
-if(process.argv.includes("--check")){if(fs.readFileSync(out,"utf8")!==preview)throw Error("Generated preview does not match shared sources");console.log("Preview is reproducible");}
+if(process.argv.includes("--check")){if(readSource(out)!==preview)throw Error("Generated preview does not match shared sources");console.log("Preview is reproducible");}
 else{fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,preview);}

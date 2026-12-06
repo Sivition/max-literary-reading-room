@@ -18,6 +18,7 @@
   };
   const state = {catalog:[],filter:"all",period:"all",query:"",savedOnly:false,readOnly:false,readingReady:false,readerVersion:0,limit:36,sort:"title",texts:{},currentId:null,fontSize:Number(storage.getItem("chekhov-font-size"))||20};
   const offline = window.ChekhovOffline;
+  const readerUI = window.ReaderUI;
   let offlineIds = new Set();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
   const platform = window.ReaderPlatform;
@@ -72,17 +73,15 @@
   function readIds() {
     try {
       const ids = JSON.parse(storage.getItem("chekhov-read-v1") || "[]");
-      return new Set(Array.isArray(ids) ? ids.filter(Number.isInteger) : []);
+      return readerUI.validIds(ids);
     } catch { return new Set(); }
   }
   function updateReadingStats() {
-    const completed = readIds();
-    const available = state.catalog.filter(item => item.available);
-    const count = available.filter(item => completed.has(item.id)).length;
-    $("#readingStats").hidden = !available.length;
-    $("#readingStatsText").textContent = "Прочитано: " + count + " из " + available.length + " · " + Math.round(100 * count / Math.max(1,available.length)) + "%";
-    $("#collectionProgress").max = Math.max(1,available.length);
-    $("#collectionProgress").value = count;
+    const {read,total,percent} = readerUI.stats(state.catalog.filter(item => item.available),readIds());
+    $("#readingStats").hidden = !total;
+    $("#readingStatsText").textContent = "Прочитано: " + read + " из " + total + " · " + percent + "%";
+    $("#collectionProgress").max = Math.max(1,total);
+    $("#collectionProgress").value = read;
     $("#readFilter").setAttribute("aria-pressed", String(state.readOnly));
   }
   function updateReadButton() {
@@ -102,17 +101,17 @@
     $("#readerActionStatus").textContent = ids.has(state.currentId) ? "Добавлено в прочитанные." : "Отметка снята.";
   }
   function randomUnread() {
-    const ids = readIds();
-    const pool = state.catalog.filter(item => item.available && item.category === "stories" && !ids.has(item.id));
-    if (!pool.length) { notify("Все рассказы отмечены прочитанными."); return; }
-    openReader(pool[Math.floor(Math.random() * pool.length)].id);
+    const stories = state.catalog.filter(item => item.available && item.category === "stories");
+    const book = readerUI.randomUnread(stories,readIds());
+    if (!book) { notify("Все рассказы отмечены прочитанными."); return; }
+    openReader(book.id);
   }
   function updateReaderProgress() {
     const bar = $("#readerProgress"), dialog = $("#reader");
     if (!state.readingReady || !dialog.open) { bar.value = 0; return; }
     const body = $("#readerBody").getBoundingClientRect();
     const visibleBottom = dialog.getBoundingClientRect().bottom;
-    bar.value = Math.max(0, Math.min(100, Math.round(100 * (visibleBottom - body.top) / Math.max(1,body.height))));
+    bar.value = readerUI.progress(body.top,Math.max(1,body.height),visibleBottom);
   }
   function bookLink(id) { return platform.bookLink(id); }
   async function copyBook() {

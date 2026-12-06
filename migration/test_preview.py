@@ -1,5 +1,6 @@
 """Browser regression checks for the isolated Telegram prototype."""
-import http.server, threading, functools, pathlib, os, json, shutil, tempfile
+import http.server, threading, functools, pathlib, json, shutil
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 repo=pathlib.Path(__file__).resolve().parents[1]
 checks=[]
@@ -9,10 +10,10 @@ def ok(name,cond):
     print("PASS",name,flush=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
-with tempfile.TemporaryDirectory() as work:
-    root=pathlib.Path(work)
-    (root/"max-literary-reading-room").symlink_to(repo/"docs",target_is_directory=True)
-    srv=http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(root)))
+    def translate_path(self, path):
+        relative = urlsplit(path).path.removeprefix("/max-literary-reading-room/")
+        return super().translate_path("/" + relative)
+with http.server.ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=str(repo/"docs"))) as srv:
     threading.Thread(target=srv.serve_forever,daemon=True).start()
     url=f"http://127.0.0.1:{srv.server_port}/max-literary-reading-room/preview/telegram/"
     screenshots=repo/".preview-test"
@@ -95,6 +96,22 @@ with tempfile.TemporaryDirectory() as work:
         ok("simulated Telegram BackButton",not page.locator("#reader").is_visible())
         ok("no horizontal overflow at 320px",page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
         page.screenshot(path=str(screenshots/"small.png"))
+        ctx.close()
+        ctx=browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+        page=ctx.new_page()
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        root=url.split("preview/telegram/")[0]
+        page.goto(root+"?book=225")
+        page.locator("#readerFinish").wait_for(state="visible",timeout=15000)
+        ok("MAX loads the shared UI and existing deep link",page.evaluate("typeof ReaderUI.stats==='function'") and page.locator("#readerTitle").inner_text()=="Жалобная книга")
+        page.locator("#markRead").click()
+        page.wait_for_function("!!navigator.serviceWorker.controller")
+        ok("MAX and preview read marks use separate keys",page.evaluate('localStorage.getItem("chekhov-read-v1")==="[225]" && localStorage.getItem("chekhov-preview:chekhov-read-v1")===null'))
+        page.wait_for_function('document.querySelector("#offlineStatus").textContent.includes("сохранён на устройстве")')
+        ctx.set_offline(True)
+        page.goto(root+"?book=225",wait_until="domcontentloaded")
+        page.locator("#readerFinish").wait_for(state="visible",timeout=15000)
+        ok("MAX loads the shared UI, old mark and book offline",page.locator("#readerTitle").inner_text()=="Жалобная книга" and page.locator("#markRead").get_attribute("aria-pressed")=="true" and not errors)
         ctx.close()
         browser.close()
     srv.shutdown()

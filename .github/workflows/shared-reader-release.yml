@@ -1,0 +1,55 @@
+name: Shared reader release
+on:
+  push:
+    branches: ['shared-reader-release-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch registered drafts
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          registry = json.loads(pathlib.Path('release/readers.json').read_text())
+          for author, target in registry['telegram_drafts'].items():
+              directory = pathlib.Path('.drafts', author)
+              subprocess.run(['git', 'init', str(directory)], check=True)
+              subprocess.run(['git', '-C', str(directory), 'fetch', '--no-tags',
+                              'https://github.com/' + target['repo'] + '.git', target['draft']], check=True)
+              subprocess.run(['git', '-C', str(directory), 'checkout', '--detach', 'FETCH_HEAD'], check=True)
+          PY
+      - name: Verify preserved files and assemble a single release
+        run: |
+          python3 release/prepare.py --wells .drafts/wells --christie .drafts/christie --out .shared-release
+          node --check docs/app.js
+          node --check docs/sw.js
+          node --check docs/preview/telegram/sw.js
+          node --test tests/platform.test.cjs .shared-release/shared/reader-ui.test.cjs
+          node migration/build-preview.mjs --check
+          for author in wells christie; do
+            node --check ".drafts/$author/app.js"
+            node --check ".drafts/$author/edition-reader.js"
+          done
+      - name: Install mobile browser test driver
+        run: |
+          python3 -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python3 -m playwright install --with-deps chromium; fi
+      - name: Check four reader configurations in Chromium
+        run: |
+          python3 migration/test_preview.py
+          python3 release/test_drafts.py --wells .drafts/wells --christie .drafts/christie --bundle .shared-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-reader-release
+          path: .shared-release/
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error

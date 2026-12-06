@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "chekhov": {
+    "baseline": "ad183f2d6112049af6d433e3afd08e0fb1fd45ab",
+    "catalog_sha256": "0aa568a47d715979aa928002870da0daea50eaea372cb5529d69010f4455d55f",
+    "max": "https://max.ru/channel_chehov_books",
+    "telegram": "https://t.me/chehov_books",
+    "preview": "https://sivition.github.io/max-literary-reading-room/preview/telegram/"
+  },
+  "telegram_drafts": {
+    "wells": {
+      "repo": "Sivition/herbert-wells-reader",
+      "baseline": "8a17ebbb4e54f15115fe7d89bad19bab8afa044c",
+      "draft": "a10e7e6a0a13c4c4fa2c751c553ea04d631b3236",
+      "channel": "https://t.me/HW_books"
+    },
+    "christie": {
+      "repo": "Sivition/agatha-christie-reader",
+      "baseline": "5af98bd89c5898ea00fd78fde1eddf005cd6231f",
+      "draft": "00336ea60ffda52d64ae55bc57045869d72d19b8",
+      "channel": "https://t.me/books_AgKr"
+    }
+  }
+}
