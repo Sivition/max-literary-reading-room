@@ -102,7 +102,8 @@ if __name__ == "__main__":
         raise SystemExit(0)
     assert api("GET","/me")["username"] == bot
     channel = api("GET",f"/chats/{chat}")
-    assert channel["type"]=="channel" and channel["title"]=="Чехов в деталях | Читальня"
+    if channel.get("type") != "channel" or channel.get("chat_id") != chat:
+        raise SystemExit("MAX: идентификатор или тип канала не совпадает; публикация отменена.")
     if "--evening" in sys.argv:
         publish_evening(evening)
         raise SystemExit(0)
