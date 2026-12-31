@@ -1,0 +1,32 @@
+name: Reading queues offline checks
+on:
+  push:
+    paths:
+      - '.github/workflows/reading-queues.yml'
+      - 'editorial/*.py'
+      - 'editorial/doyle-calendar.json'
+      - 'docs/data/daily-calendar.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m py_compile editorial/doyle.py
+          python3 editorial/daily.py
+          python3 editorial/wells_daily.py
+          PYTHONPATH=editorial python3 - <<'PY'
+          import json, datetime as dt
+          from daily import queue, sunday_notes, post
+          q=json.load(open('editorial/doyle-calendar.json'))
+          assert len(q)==len(set(q))==362 and all(0<len(p)<4096 for p in q)
+          days=[r for r in queue if r['date'].startswith('2027') and dt.date.fromisoformat(r['date']).weekday()==6]
+          assert len(days)==26 and {r['id'] for r in days}==set(sunday_notes)
+          for r in days: assert post(r)['attachments']
+          print('Doyle 362 / Chekhov Sundays 26')
+          PY
