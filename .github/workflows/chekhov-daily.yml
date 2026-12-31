@@ -2,6 +2,7 @@ name: Чехов в деталях
 on:
   schedule:
     - cron: "0 7 * * *"
+    - cron: "0 16 * * 0"
   workflow_dispatch:
     inputs:
       install_read_button:
@@ -26,10 +27,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Опубликовать произведение дня
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && github.event.schedule == '0 7 * * *'
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
         run: python3 editorial/daily.py
+      - name: Воскресное обсуждение
+        if: github.event.schedule == '0 16 * * 0'
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: python3 editorial/daily.py --sunday
       - name: Обновить навигацию в закрепе
         if: github.event_name == 'workflow_dispatch' && inputs.install_read_button && !inputs.publish_evening
         env:
