@@ -10,7 +10,9 @@ def card(i):
     if i is None:
         return 'Книги Герберта Уэллса\n\nНачните с «Машины времени» или выберите книгу в каталоге. В читальне можно менять размер шрифта и возвращаться к месту чтения.', 'Каталог', 'wells'
     b=books[i]
-    return (f"Книга дня · Герберт Уэллс\n«{b['title']}»\n\n"+first.get(i,f"{b.get('original') or b['title']} · {b.get('year') or 'Герберт Уэллс'}"),'Читать',f'wells_book_{i}')
+    genre={'novels':'Роман','stories':'Рассказ','nonfiction':'Публицистика','plays':'Пьеса','collections':'Сборник'}[b['category']]
+    note=' · '.join(str(v) for v in [genre,b.get('original'),b.get('year')] if v)
+    return (f"Книга дня · Герберт Уэллс\n«{b['title']}»\n\n"+first.get(i,note),'Читать',f'wells_book_{i}')
 if __name__=='__main__':
     assert len(set(order))==len(order)==113
     if sys.argv[1:]!=['--publish']:
@@ -30,6 +32,5 @@ if __name__=='__main__':
             if msg.get('body',{}).get('text')==text: return msg
         return api('POST','/messages',{'text':text,'attachments':[keyboard(app_button(label,key))]},chat_id=channel)['message']
     if n==0:
-        pin=send(None)
-        api('PUT',f'/chats/{channel}/pin',{'message_id':pin['body']['mid'],'notify':False})
+        send(None)
     send(order[n])
