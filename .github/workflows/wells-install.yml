@@ -1,5 +1,8 @@
 name: Install Wells reader into Pages source
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wells-install.yml']
   workflow_dispatch:
 permissions:
   contents: write
