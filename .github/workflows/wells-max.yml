@@ -1,6 +1,9 @@
 name: Wells MAX
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wells-max.yml']
   schedule:
     - cron: '0 7 * * *'
 permissions:
@@ -9,23 +12,21 @@ concurrency: wells-max-daily
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
         with:
-          repository: Sivition/herbert-wells-reader
-          ref: 8db087e8907a4b183b040f0f1cfeaa77f1f3d133
-          path: source-wells
           persist-credentials: false
-      - run: python3 editorial/build_wells.py source-wells
-      - run: python3 editorial/wells_daily.py
-      - if: github.event_name == 'schedule' && vars.WELLS_START != ''
-        env:
+      - run: |
+          base=https://sivition.github.io/max-literary-reading-room
+          for i in {1..30}; do
+            if curl -fsS "$base/?v=$GITHUB_SHA" -o live.html && grep -q 'id="wells-route"' live.html &&
+               curl -fsS "$base/wells/data/catalog.json" -o live.json && cmp live.json docs/wells/data/catalog.json &&
+               curl -fsS "$base/wells/data/editions/60.fb2" -o live.fb2 && cmp live.fb2 docs/wells/data/editions/60.fb2; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
-          WELLS_START: ${{ vars.WELLS_START }}
-        run: |
-          curl -fsS https://sivition.github.io/max-literary-reading-room/ -o live.html
-          grep -q 'id="wells-route"' live.html
-          curl -fsS https://sivition.github.io/max-literary-reading-room/wells/data/catalog.json -o live.json
-          cmp live.json docs/wells/data/catalog.json
-          python3 editorial/wells_daily.py --publish
+          WELLS_START: '2026-12-31'
+        run: python3 editorial/wells_daily.py --publish
