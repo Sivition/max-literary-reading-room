@@ -199,10 +199,8 @@ def check_state(platform, catalog):
             posts = [u.get('channel_post') or u.get('edited_channel_post') for u in updates]
             posts = [p for p in posts if p and p.get('chat', {}).get('id') == TG_CHAT]
             print('TG pending channel posts in getUpdates:', len(posts))
-            for p in posts[-15:]:
-                print('  TG msg', p.get('message_id'), 'date', p.get('date'),
-                      'from', (p.get('from') or {}).get('username') or (p.get('from') or {}).get('id'),
-                      '::', (p.get('text') or '')[:100].replace('\n', ' / '))
+            for u in updates[-10:]:
+                print('  TG update:', json.dumps(u, ensure_ascii=False)[:700])
         except SystemExit as e:
             print('TG getUpdates unavailable:', e)
         return
@@ -229,45 +227,60 @@ def setup_max(catalog):
     def matches(m):
         return bool(m) and m.get('body', {}).get('text') == PIN_TEXT and button_payloads(m) == expected
 
+    member = api('GET', f'/chats/{MAX_CHAT}/members/me')
+    perms = set(member.get('permissions') or [])
+    can_edit = 'post_edit_delete_message' in perms
+    print('MAX permissions:', sorted(perms), 'can_edit:', can_edit)
+
     pinned = max_pin_state()
     if matches(pinned):
         print('MAX pinned message is up to date:', pinned['body']['mid'])
         return
-    target_mid = pinned.get('body', {}).get('mid')
-    # If the current pin is ours (any older version), edit it in place.
-    if target_mid and is_ours(pinned.get('body', {}).get('text')):
-        try:
-            resp = api('PUT', '/messages', payload, message_id=target_mid)
-            print('MAX: edited existing pinned message', target_mid, 'response:', json.dumps(resp, ensure_ascii=False)[:300])
-        except SystemExit as e:
-            print('MAX: cannot edit pinned message, will look for a duplicate:', e)
-            target_mid = None
-    # Otherwise look for a recent message carrying our signature (failed runs may have posted one).
-    if not target_mid:
-        for m in api('GET', '/messages', chat_id=MAX_CHAT, count=50)['messages']:
-            text = m.get('body', {}).get('text') or ''
-            if is_ours(text):
-                mid = m['body']['mid']
-                try:
-                    resp = api('PUT', '/messages', payload, message_id=mid)
-                    target_mid = mid
-                    print('MAX: reused and updated existing message', mid,
-                          'response:', json.dumps(resp, ensure_ascii=False)[:300])
+
+    target_mid = None
+    # 1) With edit rights, update the current pin in place (or an older signature message).
+    if can_edit:
+        candidate = pinned if is_ours(pinned.get('body', {}).get('text')) else None
+        if candidate is None:
+            for m in api('GET', '/messages', chat_id=MAX_CHAT, count=50)['messages']:
+                if is_ours(m.get('body', {}).get('text')):
+                    candidate = m
                     break
-                except SystemExit as e:
-                    print('MAX: cannot edit candidate', mid, e)
-    if not target_mid:
+        if candidate:
+            mid = candidate['body']['mid']
+            try:
+                resp = api('PUT', '/messages', payload, message_id=mid)
+                print('MAX: edit response:', json.dumps(resp, ensure_ascii=False)[:300])
+                time.sleep(2)
+                if matches(max_pin_state()) or (max_pin_state().get('body', {}).get('mid') == mid
+                                                and (max_pin_state().get('body', {}).get('text') == PIN_TEXT)):
+                    target_mid = mid
+                    print('MAX: edited message in place', mid)
+            except SystemExit as e:
+                print('MAX: edit failed, will post a new pin:', e)
+
+    # 2) Reuse an already-correct message (e.g. a previous run posted it but failed to pin).
+    if target_mid is None:
+        for m in api('GET', '/messages', chat_id=MAX_CHAT, count=50)['messages']:
+            if matches(m):
+                target_mid = m['body']['mid']
+                print('MAX: found an already-correct message', target_mid)
+                break
+
+    # 3) Post a fresh message (works with write+pin rights even without edit rights).
+    if target_mid is None:
         sent = api('POST', '/messages', payload, chat_id=MAX_CHAT)['message']
         target_mid = sent['body']['mid']
         print('MAX: posted new pin message', target_mid)
-    # Make sure the chosen message is the pinned one.
+
+    # Make sure the chosen message is the pinned one (pin replaces the previous channel pin).
     current_pin = max_pin_state().get('body', {}).get('mid')
     if current_pin != target_mid:
         api('PUT', path, {'message_id': target_mid})
         print('MAX: pinned message', target_mid)
-    # Verification with retries (pin/edit propagation can lag).
+    # Verification with retries (pin propagation can lag).
     last = None
-    for attempt in range(5):
+    for attempt in range(6):
         time.sleep(2)
         verified = max_pin_state()
         last = verified
@@ -277,8 +290,24 @@ def setup_max(catalog):
     raise SystemExit('MAX pin verification failed: ' + json.dumps(max_message_summary(last or {}), ensure_ascii=False))
 
 
+def tg_bot_rights():
+    me = tg('getMe')
+    for a in tg('getChatAdministrators', chat_id=TG_CHAT):
+        if a.get('user', {}).get('id') == me['id']:
+            return a
+    return {}
+
+
 def setup_tg(catalog):
     info = check_channels('tg')
+    rights = tg_bot_rights()
+    if not rights.get('can_edit_messages'):
+        raise SystemExit(
+            'TG_SETUP_BLOCKED: у бота нет права «Редактирование сообщений» в канале '
+            '(в Telegram для каналов это право также разрешает закрепление). '
+            'Откройте канал → Администраторы → @' + TG_BOT +
+            ' → включите «Редактирование сообщений» (и при необходимости «Удаление сообщений»), '
+            'затем снова запустите workflow с mode=setup. Сообщения не отправлялись.')
     w = pin_work(catalog)
     url = work_url(w)
     markup = {'inline_keyboard': [[{'text': 'Открыть читальню', 'url': BASE},

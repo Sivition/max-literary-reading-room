@@ -7,6 +7,11 @@ on:
         type: choice
         options: ['check', 'setup', 'cleanup-tg']
         default: 'check'
+      platform:
+        description: 'Which channel(s) to act on'
+        type: choice
+        options: ['all', 'max', 'tg']
+        default: 'all'
       ids:
         description: 'Telegram message ids for cleanup-tg (comma-separated)'
         required: false
@@ -25,6 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: [max, tg]
+    if: ${{ github.event_name == 'schedule' || inputs.platform == 'all' || inputs.platform == matrix.platform }}
     steps:
       - uses: actions/checkout@v4
         with:
