@@ -1,0 +1,31 @@
+name: Wells MAX
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 7 * * *'
+permissions:
+  contents: read
+concurrency: wells-max-daily
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Sivition/herbert-wells-reader
+          ref: 8db087e8907a4b183b040f0f1cfeaa77f1f3d133
+          path: source-wells
+          persist-credentials: false
+      - run: python3 editorial/build_wells.py source-wells
+      - run: python3 editorial/wells_daily.py
+      - if: github.event_name == 'schedule' && vars.WELLS_START != ''
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          WELLS_START: ${{ vars.WELLS_START }}
+        run: |
+          curl -fsS https://sivition.github.io/max-literary-reading-room/ -o live.html
+          grep -q 'id="wells-route"' live.html
+          curl -fsS https://sivition.github.io/max-literary-reading-room/wells/data/catalog.json -o live.json
+          cmp live.json docs/wells/data/catalog.json
+          python3 editorial/wells_daily.py --publish
