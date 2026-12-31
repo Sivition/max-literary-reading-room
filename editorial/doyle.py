@@ -37,4 +37,14 @@ if __name__=='__main__':
         sys.exit(0)
     posts=json.load(open('editorial/doyle-calendar.json',encoding='utf8'))
     assert len(posts)==len(set(posts))==362
-    publish(env['PLATFORM'],posts[2*day+slot])
+    body=posts[2*day+slot]
+    catalog_url='https://sivition.github.io/max-literary-reading-room/doyle/index.html?v=1'
+    if (slot==0 and day<61) or (slot==1 and 61<=day<122) or (slot==0 and day>=122):
+        titles=['Скандал в Богемии','Союз рыжих','Голубой карбункул','Пёстрая лента','Знатный холостяк','Берилловая диадема','Медные буки','Серебряный','Жёлтое лицо','Обряд дома Месгрейвов','Горбун','Грек-переводчик','Морской договор','Последнее дело Холмса','Собака Баскервилей','Пустой дом','Подрядчик из Норвуда','Одинокая велосипедистка','Чёрный Питер','Шесть Наполеонов','Три студента','Пропавший регбист','Вампир в Суссексе','Загадка Торского моста','Затерянный мир','Этюд в багровых тонах','Отравленный пояс']
+        ids=[0,1,2,3,5,6,8,9,10,11,12,13,16,17,19,20,21,22,24,26,28,29,34,35,51,54,60]
+        key=next((i for t,i in zip(titles,ids) if '«'+t+'»' in body),None)
+        if key is not None:
+            body+='\n\nЧитать → '+catalog_url+'#b'+str(key)
+        elif day%7==0:
+            body+='\n\nДругие произведения в каталоге → '+catalog_url
+    publish(env['PLATFORM'],body)
