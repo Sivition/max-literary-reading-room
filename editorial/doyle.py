@@ -142,6 +142,11 @@ PIN_TEXT = ("Читальня Артура Конан Дойла\n\n"
             "Каждый день в 10:00 — рассказ или глава, в 19:00 — подсказка и вопрос к тексту.")
 
 
+def is_ours(text):
+    # Old pins may start with an emoji (e.g. "🔎 Читальня ..."), so use containment.
+    return SIGNATURE in (text or '')
+
+
 def pin_work(catalog):
     return catalog.get(1) or next(w for w in catalog.values() if w['available'])
 
@@ -186,13 +191,30 @@ def check_state(platform, catalog):
         print('TG pinned:', json.dumps({
             'message_id': pin.get('message_id'),
             'from': (pin.get('from') or {}).get('username') or (pin.get('from') or {}).get('id'),
-            'text_head': (pin.get('text') or '')[:120].replace('\n', ' / '),
+            'text_head': (pin.get('text') or '')[:160].replace('\n', ' / '),
             'urls': [b.get('url') for row in ((pin.get('reply_markup') or {}).get('inline_keyboard') or []) for b in row],
         }, ensure_ascii=False))
+        try:
+            updates = tg('getUpdates', timeout=0, limit=100)
+            posts = [u.get('channel_post') or u.get('edited_channel_post') for u in updates]
+            posts = [p for p in posts if p and p.get('chat', {}).get('id') == TG_CHAT]
+            print('TG pending channel posts in getUpdates:', len(posts))
+            for p in posts[-15:]:
+                print('  TG msg', p.get('message_id'), 'date', p.get('date'),
+                      'from', (p.get('from') or {}).get('username') or (p.get('from') or {}).get('id'),
+                      '::', (p.get('text') or '')[:100].replace('\n', ' / '))
+        except SystemExit as e:
+            print('TG getUpdates unavailable:', e)
         return
     print('MAX chat:', info.get('chat_id'), repr(info.get('title')), info.get('type'))
+    try:
+        member = api('GET', f'/chats/{MAX_CHAT}/members/me')
+        print('MAX bot membership:', json.dumps({k: member.get(k) for k in
+              ('user_id', 'is_admin', 'is_owner', 'permissions')}, ensure_ascii=False))
+    except SystemExit as e:
+        print('MAX membership unavailable:', e)
     pin = max_pin_state()
-    print('MAX pinned:', json.dumps(max_message_summary(pin), ensure_ascii=False))
+    print('MAX pinned full:', json.dumps(pin, ensure_ascii=False)[:2200])
     msgs = api('GET', '/messages', chat_id=MAX_CHAT, count=20)['messages']
     print('MAX last messages:')
     for m in msgs:
@@ -213,10 +235,10 @@ def setup_max(catalog):
         return
     target_mid = pinned.get('body', {}).get('mid')
     # If the current pin is ours (any older version), edit it in place.
-    if target_mid and (pinned.get('body', {}).get('text') or '').startswith(SIGNATURE):
+    if target_mid and is_ours(pinned.get('body', {}).get('text')):
         try:
-            api('PUT', '/messages', payload, message_id=target_mid)
-            print('MAX: edited existing pinned message', target_mid)
+            resp = api('PUT', '/messages', payload, message_id=target_mid)
+            print('MAX: edited existing pinned message', target_mid, 'response:', json.dumps(resp, ensure_ascii=False)[:300])
         except SystemExit as e:
             print('MAX: cannot edit pinned message, will look for a duplicate:', e)
             target_mid = None
@@ -224,12 +246,13 @@ def setup_max(catalog):
     if not target_mid:
         for m in api('GET', '/messages', chat_id=MAX_CHAT, count=50)['messages']:
             text = m.get('body', {}).get('text') or ''
-            if text.startswith(SIGNATURE) and 'doyle' in button_payloads(m):
+            if is_ours(text):
                 mid = m['body']['mid']
                 try:
-                    api('PUT', '/messages', payload, message_id=mid)
+                    resp = api('PUT', '/messages', payload, message_id=mid)
                     target_mid = mid
-                    print('MAX: reused and updated existing message', mid)
+                    print('MAX: reused and updated existing message', mid,
+                          'response:', json.dumps(resp, ensure_ascii=False)[:300])
                     break
                 except SystemExit as e:
                     print('MAX: cannot edit candidate', mid, e)
@@ -269,7 +292,7 @@ def setup_tg(catalog):
         return urls == [BASE, url]
 
     def ours(m):
-        return bool(m) and (m.get('text') or '').startswith(SIGNATURE)
+        return bool(m) and is_ours(m.get('text'))
 
     pin = info.get('pinned_message') or {}
     if same(pin):
@@ -384,6 +407,21 @@ if __name__ == '__main__':
                 setup_max(catalog)
             else:
                 raise SystemExit('Unknown PLATFORM: ' + str(platform))
+        elif mode == 'cleanup-tg':
+            # Delete specific channel messages (e.g. a duplicate pin candidate), ids in TG_DELETE_IDS.
+            if platform != 'tg':
+                print('cleanup-tg is a Telegram-only action; skipping on', platform)
+                sys.exit(0)
+            check_channels('tg')
+            raw_ids = env.get('TG_DELETE_IDS', '')
+            ids = [int(x) for x in re.findall(r'\d+', raw_ids)]
+            assert ids, 'Set workflow input ids to comma-separated message ids'
+            for mid in ids:
+                try:
+                    tg('deleteMessage', chat_id=TG_CHAT, message_id=mid)
+                    print('TG deleted message', mid)
+                except SystemExit as e:
+                    print('TG delete failed for', mid, ':', e)
         else:
             raise SystemExit('Unknown MODE: ' + str(mode))
     else:

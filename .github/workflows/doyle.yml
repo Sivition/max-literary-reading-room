@@ -3,10 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check = read-only state of channels/pins; setup = reconcile pinned messages'
+        description: 'check = read-only; setup = reconcile pins; cleanup-tg = delete messages from ids'
         type: choice
-        options: ['check', 'setup']
+        options: ['check', 'setup', 'cleanup-tg']
         default: 'check'
+      ids:
+        description: 'Telegram message ids for cleanup-tg (comma-separated)'
+        required: false
+        default: ''
   schedule:
     - cron: '0 7 * * *'
     - cron: '0 16 * * *'
@@ -31,5 +35,6 @@ jobs:
           CRON: ${{ github.event.schedule }}
           PLATFORM: ${{ matrix.platform }}
           MODE: ${{ inputs.mode }}
+          TG_DELETE_IDS: ${{ inputs.ids }}
           MAX_BOT_TOKEN: ${{ matrix.platform == 'max' && secrets.MAX_BOT_TOKEN || '' }}
           TG_TOKEN: ${{ matrix.platform == 'tg' && secrets.TG_CHEKHOV_BOT_TOKEN || '' }}
