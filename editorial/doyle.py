@@ -25,11 +25,16 @@ def publish(platform,body):
 
 if __name__=='__main__':
     now=dt.datetime.now(moscow)
-    if env['EVENT']=='push':
-        body='🔎 Читальня Артура Конан Дойла\n\nУтром на Бейкер-стрит нашли шляпу и гуся. К вечеру в дело вступил ювелир. Как одно связано с другим?\n\nПервое дело нашей читальни — «Голубой карбункул». Попробуйте угадать, что Холмс узнал о владельце шляпы ещё до встречи с ним.\n\nКроме расследований Холмса, здесь будут экспедиции профессора Челленджера, истории врачей и приключения бригадира Жерара.'
-    else:
-        day=(now.date()-dt.date(2027,1,1)).days
-        if not 0<=day<181:sys.exit(0)
-        slot=2*day+int(env['CRON'].startswith('0 16'))
-        body=json.load(open('editorial/doyle-calendar.json',encoding='utf8'))[slot]
-    publish(env['PLATFORM'],body)
+    if env['EVENT']!='schedule':
+        print('Launch post already sent. No automatic resend on configuration changes.')
+        sys.exit(0)
+    if env.get('GITHUB_RUN_ATTEMPT','1')!='1':
+        sys.exit('Check delivery before retrying a post.')
+    day=(now.date()-dt.date(2027,1,1)).days
+    slots={'0 7 * * *':0,'0 16 * * *':1}
+    slot=slots[env['CRON']]
+    if not 0<=day<181 or not (10+9*slot<=now.hour<(19 if not slot else 24)):
+        sys.exit(0)
+    posts=json.load(open('editorial/doyle-calendar.json',encoding='utf8'))
+    assert len(posts)==len(set(posts))==362
+    publish(env['PLATFORM'],posts[2*day+slot])
