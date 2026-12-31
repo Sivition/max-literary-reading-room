@@ -135,6 +135,17 @@ $env:DRY_RUN='1'; python editorial/doyle.py
 - CI: `reading-queues.yml` (362 поста, маппинг 61, vault 617, dry-run),
   `reader-checks.yml` (чеховский shell), `doyle.yml`.
 
+## Статус запуска (31.12.2026, 18:00 МСК)
+
+- Сайт задеплоен и прошёл боевой smoke-тест (`work/test_live.py`): каталог 64, поиск, чтение, TOC,
+  темы, deep links, старый `wikisource.html`, корневой маршрут `?startapp=doyle_book_4`, мобильный вид.
+- MAX: закреп обновлён (сообщение `mid.ffffb476…cab758d10a2`, кнопки `doyle` и `doyle_book_1`),
+  верифицировано через API; у бота права `write` + `pin_message` без редактирования.
+- Telegram: закреп id 4 пока старый; бот имеет только post-право, без edit/delete/pin.
+  Требуется выдать права администратора вручную, затем dispatch `mode=setup, platform=tg`
+  и при необходимости `mode=cleanup-tg, ids=6`. Подробности и ID — в `STATE_DOYLE.md` в корне рабочей папки.
+- Vault-секрет `DOYLE_VAULT_KEY` установлен; ни одного FB2-издания в публичном каталоге пока нет.
+
 ## Ограничения и следующие шаги
 
 1. Права на 617 FB2-изданий проверяет владелец; до подтверждения они остаются в vault.
