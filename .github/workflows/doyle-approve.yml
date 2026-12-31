@@ -23,8 +23,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        # Credentials are required: the final step commits and pushes the approved texts.
       - name: Install AES support
         run: python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet cryptography
       - name: Apply publication decision
