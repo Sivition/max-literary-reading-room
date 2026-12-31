@@ -1,7 +1,21 @@
 'use strict';
 (function(){
 const $=id=>document.getElementById(id);
-const tg=window.WebApp||(window.Telegram&&window.Telegram.WebApp)||null;
+// Telegram SDK is loaded on demand so blocked/slow telegram.org never delays the reader.
+if(/Telegram/i.test(navigator.userAgent)&&!(window.Telegram&&window.Telegram.WebApp)){
+  const s=document.createElement('script');
+  s.src='https://telegram.org/js/telegram-web-app.js'; s.async=true;
+  document.head.appendChild(s);
+}
+function activeWebApp(){
+  try{
+    const tt=window.Telegram&&window.Telegram.WebApp;
+    if(/Telegram/i.test(navigator.userAgent)&&tt&&(tt.platform||tt.initData))return tt;
+  }catch{}
+  return window.WebApp||(window.Telegram&&window.Telegram.WebApp)||null;
+}
+// Late-bound proxy: the Telegram SDK may finish loading after app.js.
+const tg=new Proxy({},{get:(_,k)=>{const a=activeWebApp();if(!a)return undefined;const v=a[k];return typeof v==='function'?v.bind(a):v;}});
 const PREFIX='doyle-reader-v1:';
 const THEMES=[['light','Светлая'],['paper','Бумага'],['dark','Тёмная']];
 const SPECIAL={all:'Доступно',allbooks:'Весь каталог',favorites:'Избранное',history:'История',read:'Прочитанные'};
@@ -61,7 +75,7 @@ function refreshStats(){
       top.hidden=false; top.textContent='Продолжить: '+w.title;
       box.hidden=false; box.replaceChildren();
       const txt=el('div','cont-text');
-      txt.append(el('small',undefined,'ПРОДОЛЖИТЬ ЧТЕНИЕ'),el('strong',undefined,w.title),el('small',undefined,(cont.editionTitle||'')+' · прочитано '+Math.round(cont.pct||0)+'%'));
+      txt.append(el('small',undefined,'ПРОДОЛЖИТЬ ЧТЕНИЕ'),el('strong',undefined,w.title),el('small',undefined,(cont.editionTitle||'')+' · '+(cont.pct>=1?'прочитано '+Math.round(cont.pct)+'%':'новая книга · прогресс не сохранён')));
       box.append(txt,btn('Продолжить',()=>resume(cont),'primary'));
       return;
     }
@@ -144,7 +158,10 @@ function render(){
     const ts=new Map(); for(const h of state.hist){if(!ts.has(h.workId)||ts.get(h.workId)<h.ts)ts.set(h.workId,h.ts)}
     list.sort((a,b)=>(ts.get(b.id)||0)-(ts.get(a.id)||0));
   }else{
-    list.sort((a,b)=>Number(b.available)-Number(a.available)||((a.year||9999)-(b.year||9999))||a.id-b.id);
+    const order={}; state.categories.forEach((c,i)=>{order[c.id]=i});
+    list.sort((a,b)=>Number(b.available)-Number(a.available)
+      ||((order[a.category]??99)-(order[b.category]??99))
+      ||((a.year||9999)-(b.year||9999))||a.id-b.id);
   }
   const base=baseList(sec).length;
   $('section-title').textContent=state.names[sec]||'Произведения';

@@ -1,247 +1,390 @@
-"""Doyle reading-room posts: daily questions (10:00 / 19:00 MSK) with links/buttons to the catalogue.
+"""Doyle reading-room posts: daily questions (10:00 / 19:00 MSK) with links/buttons.
 
-Modes:
-  schedule (cron)      publish the calendar post for the current Moscow slot;
-  workflow_dispatch / any other event   setup: update the pinned messages in Telegram and MAX (no duplicates).
+Modes (selected by environment):
+  EVENT=schedule                     publish the calendar post for the current slot;
+  EVENT=workflow_dispatch, MODE=check   read-only inspection of channels and pins;
+  EVENT=workflow_dispatch, MODE=setup   reconcile pinned messages (edit/reuse/pin);
+  anything else (push, local)        offline dry-run validation, no network.
 """
-import os,json,re,sys,datetime as dt,urllib.request as u
+import os, json, re, sys, time, datetime as dt, urllib.request as u, urllib.error as ue
 from pathlib import Path
-from daily import api,moscow,app_button,keyboard,button_payloads
-env=os.environ
-ROOT=Path(__file__).resolve().parents[1]
-BASE='https://sivition.github.io/max-literary-reading-room/doyle/'
-TG_CHAT=-1005772785233
-MAX_CHAT=-83052718548317
-CHANNEL_TITLE='Книги Артура Конан Дойла'
-TG_BOT='chehovreadingroombot'
-MAX_BOT='se1000000160_bot'
+from daily import api, moscow, app_button, keyboard, button_payloads
 
-def tg(method,**data):
-    req=u.Request('https://api.telegram.org/bot'+env['TG_TOKEN']+'/'+method,json.dumps(data).encode(),{'Content-Type':'application/json'})
+env = os.environ
+ROOT = Path(__file__).resolve().parents[1]
+BASE = 'https://sivition.github.io/max-literary-reading-room/doyle/'
+TG_CHAT = -1005772785233
+MAX_CHAT = -83052718548317
+CHANNEL_TITLE = 'Книги Артура Конан Дойла'
+SIGNATURE = 'Читальня Артура Конан Дойла'
+TG_BOT = 'chehovreadingroombot'
+MAX_BOT = 'se1000000160_bot'
+
+
+def tg(method, **data):
+    req = u.Request('https://api.telegram.org/bot' + env['TG_TOKEN'] + '/' + method,
+                    json.dumps(data).encode(), {'Content-Type': 'application/json'})
     try:
-        with u.urlopen(req,timeout=25) as f:
-            res=json.load(f)
+        with u.urlopen(req, timeout=25) as f:
+            res = json.load(f)
         if not res.get('ok'):
-            raise SystemExit('Telegram '+method+' '+str(res.get('description','error'))[:120])
+            raise SystemExit('Telegram ' + method + ' ' + str(res.get('description', 'error'))[:200])
         return res['result']
+    except ue.HTTPError as e:
+        body = ''
+        try:
+            body = e.read().decode('utf-8', 'replace')[:300]
+        except Exception:
+            pass
+        raise SystemExit(f'Telegram {method} HTTP {e.code}: {body}') from None
     except SystemExit:
         raise
     except Exception as e:
-        raise SystemExit('Telegram '+method+' '+str(getattr(e,'code','network failure'))) from None
+        raise SystemExit('Telegram ' + method + ' ' + str(getattr(e, 'code', 'network failure'))) from None
+
 
 def load_catalog():
-    data=json.loads((ROOT/'docs/doyle/data/catalog.json').read_text(encoding='utf8'))
-    return {w['id']:w for w in data['works']}
+    data = json.loads((ROOT / 'docs/doyle/data/catalog.json').read_text(encoding='utf8'))
+    return {w['id']: w for w in data['works']}
+
 
 def load_map():
-    return json.loads((ROOT/'editorial/doyle-map.json').read_text(encoding='utf8'))['titles']
+    return json.loads((ROOT / 'editorial/doyle-map.json').read_text(encoding='utf8'))['titles']
+
 
 def load_posts():
-    posts=json.loads((ROOT/'editorial/doyle-calendar.json').read_text(encoding='utf8'))
-    assert len(posts)==len(set(posts))==362
-    assert all(0<len(p)<4096 for p in posts)
+    posts = json.loads((ROOT / 'editorial/doyle-calendar.json').read_text(encoding='utf8'))
+    assert len(posts) == len(set(posts)) == 362
+    assert all(0 < len(p) < 4096 for p in posts)
     return posts
 
-def resolve(posts,titles,i):
+
+def resolve(posts, titles, i):
     """Catalogue work id for post i: quoted title, or the next titled post for riddle posts."""
-    j=i
-    while j<len(posts):
-        m=re.match(r'[^\n]*?«([^»]+)»',posts[j])
+    j = i
+    while j < len(posts):
+        m = re.match(r'[^\n]*?«([^»]+)»', posts[j])
         if m:
-            t=m.group(1)
-            if t not in titles: raise SystemExit(f'Post {j}: title {t!r} is not mapped in doyle-map.json')
+            t = m.group(1)
+            if t not in titles:
+                raise SystemExit(f'Post {j}: title {t!r} is not mapped in doyle-map.json')
             return titles[t]
-        j+=1
+        j += 1
     raise SystemExit(f'Post {i}: cannot resolve a work')
 
+
 def readable_edition(work):
-    return next((e for e in work['editions'] if e.get('readable') and e.get('textPath')),None)
+    return next((e for e in work['editions'] if e.get('readable') and e.get('textPath')), None)
+
 
 def work_url(work):
-    url=f"{BASE}?book={work['id']}"
-    e=readable_edition(work)
-    if e: url+='&edition='+str(e['id'])
+    url = f"{BASE}?book={work['id']}"
+    e = readable_edition(work)
+    if e:
+        url += '&edition=' + str(e['id'])
     return url
 
+
 def tg_markup(work):
-    return {'inline_keyboard':[[{'text':'Читать' if work['available'] else 'В каталоге','url':work_url(work)}]]}
+    return {'inline_keyboard': [[{'text': 'Читать' if work['available'] else 'В каталоге', 'url': work_url(work)}]]}
+
 
 def max_buttons(work):
-    return [keyboard(app_button('Читать в MAX' if work['available'] else 'В каталоге',f"doyle_book_{work['id']}"))]
+    return [keyboard(app_button('Читать в MAX' if work['available'] else 'В каталоге',
+                                f"doyle_book_{work['id']}"))]
+
 
 def check_channels(platform):
     # Hard checks are IDs/type/bot identity; the display title is only reported
-    # because the exact channel name can be edited by the owner at any time.
-    if platform=='tg':
-        info=tg('getChat',chat_id=TG_CHAT)
-        assert info['id']==TG_CHAT and info['type']=='channel', info
-        me=tg('getMe')
-        assert me['username'].lower()==TG_BOT, me.get('username')
-        if info.get('title')!=CHANNEL_TITLE:
-            print('Telegram channel title differs from expected:',repr(info.get('title')),'expected',repr(CHANNEL_TITLE))
+    # because the owner can rename the channel at any time.
+    if platform == 'tg':
+        info = tg('getChat', chat_id=TG_CHAT)
+        assert info['id'] == TG_CHAT and info['type'] == 'channel', info
+        me = tg('getMe')
+        assert me['username'].lower() == TG_BOT, me.get('username')
+        if info.get('title') != CHANNEL_TITLE:
+            print('Telegram channel title differs from expected:', repr(info.get('title')),
+                  'expected', repr(CHANNEL_TITLE))
         return info
-    info=api('GET',f'/chats/{MAX_CHAT}')
-    assert info['chat_id']==MAX_CHAT and info['type']=='channel', info
-    me=api('GET','/me')
-    assert me['username']==MAX_BOT, me.get('username')
-    if info.get('title')!=CHANNEL_TITLE:
-        print('MAX channel title differs from expected:',repr(info.get('title')),'expected',repr(CHANNEL_TITLE))
+    info = api('GET', f'/chats/{MAX_CHAT}')
+    assert info['chat_id'] == MAX_CHAT and info['type'] == 'channel', info
+    me = api('GET', '/me')
+    assert me['username'] == MAX_BOT, me.get('username')
+    if info.get('title') != CHANNEL_TITLE:
+        print('MAX channel title differs from expected:', repr(info.get('title')),
+              'expected', repr(CHANNEL_TITLE))
     return info
 
-def publish(platform,body,work):
+
+def publish(platform, body, work):
     check_channels(platform)
-    if platform=='tg':
-        res=tg('sendMessage',chat_id=TG_CHAT,text=body,protect_content=True,reply_markup=tg_markup(work))
+    if platform == 'tg':
+        res = tg('sendMessage', chat_id=TG_CHAT, text=body, protect_content=True,
+                 reply_markup=tg_markup(work))
         assert res.get('message_id')
-        print('Telegram sent',res['message_id'],'work',work['id'])
+        print('Telegram sent', res['message_id'], 'work', work['id'])
     else:
-        if any(m.get('body',{}).get('text')==body for m in api('GET','/messages',chat_id=MAX_CHAT,count=20)['messages']):
+        if any(m.get('body', {}).get('text') == body
+               for m in api('GET', '/messages', chat_id=MAX_CHAT, count=20)['messages']):
             print('MAX: already sent')
             return
-        payload={'text':body,'attachments':max_buttons(work),'disable_link_preview':True}
-        res=api('POST','/messages',payload,chat_id=MAX_CHAT)['message']
-        payloads=button_payloads(res)
+        payload = {'text': body, 'attachments': max_buttons(work), 'disable_link_preview': True}
+        res = api('POST', '/messages', payload, chat_id=MAX_CHAT)['message']
+        payloads = button_payloads(res)
         if f"doyle_book_{work['id']}" not in payloads:
-            raise SystemExit(f"MAX message {res.get('body',{}).get('mid')} has unexpected buttons: {sorted(payloads)}")
-        print('MAX sent',res['body']['mid'],'work',work['id'])
+            raise SystemExit(f"MAX message {res.get('body', {}).get('mid')} has unexpected buttons: {sorted(payloads)}")
+        print('MAX sent', res['body']['mid'], 'work', work['id'])
 
-PIN_TEXT=("Читальня Артура Конан Дойла\n\n"
- "Шерлок Холмс, профессор Челленджер, бригадир Жерар, исторические романы, рассказы и публицистика — в одном приложении.\n\n"
- "Уже открыты для чтения 73 издания из Викитеки. В читальне есть поиск, избранное, история, оглавление, выбор перевода, размер шрифта, три темы и продолжение с последнего места.\n\n"
- "Каждый день в 10:00 — рассказ или глава, в 19:00 — подсказка и вопрос к тексту.")
+
+PIN_TEXT = ("Читальня Артура Конан Дойла\n\n"
+            "Шерлок Холмс, профессор Челленджер, бригадир Жерар, исторические романы, рассказы и публицистика — в одном приложении.\n\n"
+            "Уже открыты для чтения 73 издания из Викитеки. В читальне есть поиск, избранное, история, оглавление, выбор перевода, размер шрифта, три темы и продолжение с последнего места.\n\n"
+            "Каждый день в 10:00 — рассказ или глава, в 19:00 — подсказка и вопрос к тексту.")
+
 
 def pin_work(catalog):
-    w=catalog.get(1) or next(w for w in catalog.values() if w['available'])
-    return w
+    return catalog.get(1) or next(w for w in catalog.values() if w['available'])
+
+
+def max_pin_payload(catalog):
+    w = pin_work(catalog)
+    payload = {'text': PIN_TEXT,
+               'attachments': [keyboard(app_button('Открыть читальню', 'doyle'),
+                                        app_button(f"Читать «{w['title']}»", f"doyle_book_{w['id']}"))],
+               'disable_link_preview': True}
+    expected = {'doyle', f"doyle_book_{w['id']}"}
+    return w, payload, expected
+
+
+def max_pin_state():
+    pinned = (api('GET', f'/chats/{MAX_CHAT}/pin').get('message') or {})
+    return pinned
+
+
+def max_message_summary(m):
+    body = m.get('body', {})
+    return {'mid': body.get('mid'), 'text': (body.get('text') or '')[:80].replace('\n', ' / '),
+            'payloads': sorted(button_payloads(m))}
+
+
+def check_state(platform, catalog):
+    """Read-only dump used by MODE=check."""
+    info = check_channels(platform)
+    if platform == 'tg':
+        me = tg('getMe')
+        print('TG chat:', info.get('id'), repr(info.get('title')), info.get('type'), 'bot', me.get('username'), me.get('id'))
+        try:
+            admins = tg('getChatAdministrators', chat_id=TG_CHAT)
+            for a in admins:
+                if a.get('user', {}).get('is_bot'):
+                    print('TG bot admin rights:', json.dumps({k: a.get(k) for k in
+                          ('status', 'can_post_messages', 'can_edit_messages', 'can_delete_messages',
+                           'can_pin_messages', 'can_promote_members')}, ensure_ascii=False))
+        except SystemExit as e:
+            print('TG administrators unavailable:', e)
+        pin = info.get('pinned_message') or {}
+        print('TG pinned:', json.dumps({
+            'message_id': pin.get('message_id'),
+            'from': (pin.get('from') or {}).get('username') or (pin.get('from') or {}).get('id'),
+            'text_head': (pin.get('text') or '')[:120].replace('\n', ' / '),
+            'urls': [b.get('url') for row in ((pin.get('reply_markup') or {}).get('inline_keyboard') or []) for b in row],
+        }, ensure_ascii=False))
+        return
+    print('MAX chat:', info.get('chat_id'), repr(info.get('title')), info.get('type'))
+    pin = max_pin_state()
+    print('MAX pinned:', json.dumps(max_message_summary(pin), ensure_ascii=False))
+    msgs = api('GET', '/messages', chat_id=MAX_CHAT, count=20)['messages']
+    print('MAX last messages:')
+    for m in msgs:
+        print('  ', json.dumps(max_message_summary(m), ensure_ascii=False))
+
 
 def setup_max(catalog):
     check_channels('max')
-    w=pin_work(catalog)
-    payload={'text':PIN_TEXT,'attachments':[keyboard(app_button('Открыть читальню','doyle'),app_button(f"Читать «{w['title']}»",f"doyle_book_{w['id']}"))],'disable_link_preview':True}
-    expected={'doyle',f"doyle_book_{w['id']}"}
-    path=f'/chats/{MAX_CHAT}/pin'
-    pinned=(api('GET',path).get('message') or {})
-    mid=pinned.get('body',{}).get('mid')
-    if mid and pinned.get('body',{}).get('text')==PIN_TEXT and button_payloads(pinned)==expected:
-        print('MAX pinned message is up to date:',mid)
+    w, payload, expected = max_pin_payload(catalog)
+    path = f'/chats/{MAX_CHAT}/pin'
+
+    def matches(m):
+        return bool(m) and m.get('body', {}).get('text') == PIN_TEXT and button_payloads(m) == expected
+
+    pinned = max_pin_state()
+    if matches(pinned):
+        print('MAX pinned message is up to date:', pinned['body']['mid'])
         return
-    if mid:
+    target_mid = pinned.get('body', {}).get('mid')
+    # If the current pin is ours (any older version), edit it in place.
+    if target_mid and (pinned.get('body', {}).get('text') or '').startswith(SIGNATURE):
         try:
-            api('PUT','/messages',payload,message_id=mid)
+            api('PUT', '/messages', payload, message_id=target_mid)
+            print('MAX: edited existing pinned message', target_mid)
         except SystemExit as e:
-            print('MAX: cannot edit pinned message, posting a new pin:',e)
-            mid=None
-    if not mid:
-        sent=api('POST','/messages',payload,chat_id=MAX_CHAT)['message']
-        mid=sent['body']['mid']
-        api('PUT',path,{'message_id':mid})
-    verified=api('GET',path).get('message') or {}
-    if verified.get('body',{}).get('mid')!=mid or verified.get('body',{}).get('text')!=PIN_TEXT or button_payloads(verified)!=expected:
-        raise SystemExit('MAX pin verification failed')
-    print('MAX pinned message updated:',mid)
+            print('MAX: cannot edit pinned message, will look for a duplicate:', e)
+            target_mid = None
+    # Otherwise look for a recent message carrying our signature (failed runs may have posted one).
+    if not target_mid:
+        for m in api('GET', '/messages', chat_id=MAX_CHAT, count=50)['messages']:
+            text = m.get('body', {}).get('text') or ''
+            if text.startswith(SIGNATURE) and 'doyle' in button_payloads(m):
+                mid = m['body']['mid']
+                try:
+                    api('PUT', '/messages', payload, message_id=mid)
+                    target_mid = mid
+                    print('MAX: reused and updated existing message', mid)
+                    break
+                except SystemExit as e:
+                    print('MAX: cannot edit candidate', mid, e)
+    if not target_mid:
+        sent = api('POST', '/messages', payload, chat_id=MAX_CHAT)['message']
+        target_mid = sent['body']['mid']
+        print('MAX: posted new pin message', target_mid)
+    # Make sure the chosen message is the pinned one.
+    current_pin = max_pin_state().get('body', {}).get('mid')
+    if current_pin != target_mid:
+        api('PUT', path, {'message_id': target_mid})
+        print('MAX: pinned message', target_mid)
+    # Verification with retries (pin/edit propagation can lag).
+    last = None
+    for attempt in range(5):
+        time.sleep(2)
+        verified = max_pin_state()
+        last = verified
+        if verified.get('body', {}).get('mid') == target_mid and matches(verified):
+            print('MAX pinned message verified:', target_mid)
+            return
+    raise SystemExit('MAX pin verification failed: ' + json.dumps(max_message_summary(last or {}), ensure_ascii=False))
+
 
 def setup_tg(catalog):
-    info=check_channels('tg')
-    w=pin_work(catalog)
-    url=work_url(w)
-    markup={'inline_keyboard':[[{'text':'Открыть читальню','url':BASE},{'text':f"Читать «{w['title']}»",'url':url}]]}
+    info = check_channels('tg')
+    w = pin_work(catalog)
+    url = work_url(w)
+    markup = {'inline_keyboard': [[{'text': 'Открыть читальню', 'url': BASE},
+                                   {'text': f"Читать «{w['title']}»", 'url': url}]]}
+
     def same(m):
-        if not m or m.get('text')!=PIN_TEXT: return False
-        rows=(m.get('reply_markup') or {}).get('inline_keyboard') or []
-        urls=[b.get('url') for row in rows for b in row]
-        return urls==[BASE,url]
-    pin=info.get('pinned_message')
-    target=None
+        if not m or m.get('text') != PIN_TEXT:
+            return False
+        rows = (m.get('reply_markup') or {}).get('inline_keyboard') or []
+        urls = [b.get('url') for row in rows for b in row]
+        return urls == [BASE, url]
+
+    def ours(m):
+        return bool(m) and (m.get('text') or '').startswith(SIGNATURE)
+
+    pin = info.get('pinned_message') or {}
     if same(pin):
-        print('Telegram pinned message is up to date:',pin.get('message_id'))
+        print('Telegram pinned message is up to date:', pin.get('message_id'))
         return
-    if pin and not pin.get('pinned_message'):
-        mid=pin.get('message_id')
+    target = None
+    old_pin_mid = pin.get('message_id') if pin else None
+    if old_pin_mid and ours(pin):
         try:
-            if pin.get('text')==PIN_TEXT:
-                tg('editMessageReplyMarkup',chat_id=TG_CHAT,message_id=mid,reply_markup=markup)
+            if pin.get('text') == PIN_TEXT:
+                tg('editMessageReplyMarkup', chat_id=TG_CHAT, message_id=old_pin_mid, reply_markup=markup)
             else:
-                tg('editMessageText',chat_id=TG_CHAT,message_id=mid,text=PIN_TEXT,reply_markup=markup,disable_web_page_preview=True)
-            target=mid
+                tg('editMessageText', chat_id=TG_CHAT, message_id=old_pin_mid, text=PIN_TEXT,
+                   reply_markup=markup, disable_web_page_preview=True)
+            target = old_pin_mid
+            print('Telegram: edited existing pin', target)
         except SystemExit as e:
-            if 'not modified' not in str(e):
-                print('Telegram: cannot edit pinned message, posting a new pin:',e)
-                target=None
-    old_unpin=pin.get('message_id') if pin and not target else None
+            print('Telegram: cannot edit pinned message, posting a new one:', e)
+            target = None
     if target is None:
-        sent=tg('sendMessage',chat_id=TG_CHAT,text=PIN_TEXT,reply_markup=markup,protect_content=True,disable_web_page_preview=True)
-        target=sent['message_id']
-        tg('pinChatMessage',chat_id=TG_CHAT,message_id=target,disable_notification=True)
-        if old_unpin and old_unpin!=target:
-            try: tg('unpinChatMessage',chat_id=TG_CHAT,message_id=old_unpin)
-            except SystemExit as e: print('Telegram: old pin was not unpinned:',e)
-    verified=tg('getChat',chat_id=TG_CHAT).get('pinned_message') or {}
-    if not same(verified):
-        raise SystemExit('Telegram pin verification failed: pinned message does not match the expected text/buttons')
-    print('Telegram pinned message updated:',verified.get('message_id'))
+        sent = tg('sendMessage', chat_id=TG_CHAT, text=PIN_TEXT, reply_markup=markup,
+                  protect_content=True, disable_web_page_preview=True)
+        target = sent['message_id']
+        print('Telegram: sent new pin candidate', target)
+        try:
+            tg('pinChatMessage', chat_id=TG_CHAT, message_id=target, disable_notification=True)
+        except SystemExit as e:
+            raise SystemExit(
+                f'Не удалось закрепить сообщение {target} в Telegram-канале. '
+                'Проверьте, что боту выданы права администратора «Закрепление сообщений» (Pin messages). '
+                f'Исходная ошибка: {e}') from None
+        if old_pin_mid and old_pin_mid != target:
+            try:
+                tg('unpinChatMessage', chat_id=TG_CHAT, message_id=old_pin_mid)
+                print('Telegram: old pin unpinned', old_pin_mid)
+            except SystemExit as e:
+                print('Telegram: old pin was not unpinned:', e)
+    for attempt in range(5):
+        time.sleep(2)
+        verified = tg('getChat', chat_id=TG_CHAT).get('pinned_message') or {}
+        if same(verified):
+            print('Telegram pinned message verified:', verified.get('message_id'))
+            return
+    raise SystemExit('Telegram pin verification failed: pinned message does not match the expected text/buttons')
+
 
 def dry_run():
     """Offline validation used by reading-queues.yml: no tokens, no network."""
-    catalog=load_catalog(); titles=load_map(); posts=load_posts()
-    assert len(posts)==362
-    resolved=[]
-    for i,p in enumerate(posts):
-        wid=resolve(posts,titles,i)
+    catalog = load_catalog()
+    titles = load_map()
+    posts = load_posts()
+    resolved = []
+    for i in range(len(posts)):
+        wid = resolve(posts, titles, i)
         assert wid in catalog, f'post {i}: unknown work {wid}'
-        w=catalog[wid]
-        url=work_url(w)
-        assert url.startswith(BASE) and len(url)<1000, (i,url)
+        w = catalog[wid]
+        url = work_url(w)
+        assert url.startswith(BASE) and len(url) < 1000, (i, url)
         if w['available']:
-            e=readable_edition(w)
-            assert e and e['readable'] and (ROOT/'docs/doyle'/e['textPath']).is_file(), (wid,e)
-        # platform payloads must build for every post
-        tg=tg_markup(w); assert tg['inline_keyboard'][0][0]['url']==url
-        mb=max_buttons(w); assert mb and mb[0]['payload']['buttons'][0][0]['payload']==f"doyle_book_{wid}"
+            e = readable_edition(w)
+            assert e and e['readable'] and (ROOT / 'docs/doyle' / e['textPath']).is_file(), (wid, e)
+        tgm = tg_markup(w)
+        assert tgm['inline_keyboard'][0][0]['url'] == url
+        mb = max_buttons(w)
+        assert mb and mb[0]['payload']['buttons'][0][0]['payload'] == f"doyle_book_{wid}"
         resolved.append(wid)
-    # every calendar title is mapped and every mapped id exists
-    for t,wid in titles.items():
-        assert wid in catalog, (t,wid)
-    # pin payloads
-    w=pin_work(catalog)
+    for t, wid in titles.items():
+        assert wid in catalog, (t, wid)
+    w = pin_work(catalog)
     assert w['id'] in catalog and w['available']
-    max_pin={'text':PIN_TEXT,'attachments':[keyboard(app_button('Открыть читальню','doyle'),app_button(f"Читать «{w['title']}»",f"doyle_book_{w['id']}"))]}
-    assert button_payloads({'body':{'attachments':max_pin['attachments']}})=={'doyle',f"doyle_book_{w['id']}"}
-    tg_url=work_url(w)
-    assert tg_url.startswith(BASE+'?book=1')
-    # schedule indexing across the whole campaign
+    _, pin_payload, expected = max_pin_payload(catalog)
+    assert button_payloads({'body': {'attachments': pin_payload['attachments']}}) == expected
+    assert work_url(w).startswith(BASE + '?book=1')
     for day in range(181):
-        for slot in (0,1):
-            i=2*day+slot
-            assert 0<=i<362
-    avail=sorted({wid for wid in resolved if catalog[wid]['available']})
-    pending=sorted({wid for wid in resolved if not catalog[wid]['available']})
+        for slot in (0, 1):
+            assert 0 <= 2 * day + slot < 362
+    avail = sorted({wid for wid in resolved if catalog[wid]['available']})
+    pending = sorted({wid for wid in resolved if not catalog[wid]['available']})
     print(f'DRY RUN OK: 362 posts -> {len(set(resolved))} works; {len(avail)} readable now, {len(pending)} pending')
-    print('readable mapped works:', ', '.join(map(str,avail)))
-    print('pending mapped works:', ', '.join(map(str,pending)))
+    print('readable mapped works:', ', '.join(map(str, avail)))
+    print('pending mapped works:', ', '.join(map(str, pending)))
 
-if __name__=='__main__':
-    now=dt.datetime.now(moscow)
-    catalog=load_catalog()
-    if env.get('DRY_RUN')=='1':
-        dry_run(); sys.exit(0)
-    if env.get('EVENT')!='schedule':
-        platform=env.get('PLATFORM')
-        if platform=='tg': setup_tg(catalog)
-        elif platform=='max': setup_max(catalog)
-        else: raise SystemExit('Unknown PLATFORM: '+str(platform))
-        sys.exit(0)
-    if env.get('GITHUB_RUN_ATTEMPT','1')!='1':
-        sys.exit('Check delivery before retrying a post.')
-    posts=load_posts()
-    day=(now.date()-dt.date(2027,1,1)).days
-    slots={'0 7 * * *':0,'0 16 * * *':1}
-    if env.get('CRON') not in slots:
-        sys.exit('Unknown schedule: '+str(env.get('CRON')))
-    slot=slots[env['CRON']]
-    if not 0<=day<181 or not (10+9*slot<=now.hour<(19 if not slot else 24)):
-        sys.exit(0)
-    i=2*day+slot
-    body=posts[i]
-    wid=resolve(posts,load_map(),i)
-    work=catalog[wid]
-    publish(env['PLATFORM'],body,work)
+
+if __name__ == '__main__':
+    event = env.get('EVENT', '')
+    catalog = load_catalog()
+    if event == 'schedule':
+        if env.get('GITHUB_RUN_ATTEMPT', '1') != '1':
+            sys.exit('Check delivery before retrying a post.')
+        now = dt.datetime.now(moscow)
+        posts = load_posts()
+        day = (now.date() - dt.date(2027, 1, 1)).days
+        slots = {'0 7 * * *': 0, '0 16 * * *': 1}
+        if env.get('CRON') not in slots:
+            sys.exit('Unknown schedule: ' + str(env.get('CRON')))
+        slot = slots[env['CRON']]
+        if not 0 <= day < 181 or not (10 + 9 * slot <= now.hour < (19 if not slot else 24)):
+            sys.exit(0)
+        i = 2 * day + slot
+        body = posts[i]
+        wid = resolve(posts, load_map(), i)
+        publish(env['PLATFORM'], body, catalog[wid])
+    elif event == 'workflow_dispatch':
+        platform = env.get('PLATFORM')
+        mode = env.get('MODE', 'check')
+        if mode == 'check':
+            check_state(platform, catalog)
+        elif mode == 'setup':
+            if platform == 'tg':
+                setup_tg(catalog)
+            elif platform == 'max':
+                setup_max(catalog)
+            else:
+                raise SystemExit('Unknown PLATFORM: ' + str(platform))
+        else:
+            raise SystemExit('Unknown MODE: ' + str(mode))
+    else:
+        dry_run()

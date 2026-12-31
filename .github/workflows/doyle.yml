@@ -1,13 +1,12 @@
 name: Doyle Telegram and MAX
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/doyle.yml'
-      - 'editorial/doyle.py'
-      - 'editorial/doyle-map.json'
-      - 'docs/doyle/data/catalog.json'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'check = read-only state of channels/pins; setup = reconcile pinned messages'
+        type: choice
+        options: ['check', 'setup']
+        default: 'check'
   schedule:
     - cron: '0 7 * * *'
     - cron: '0 16 * * *'
@@ -31,5 +30,6 @@ jobs:
           EVENT: ${{ github.event_name }}
           CRON: ${{ github.event.schedule }}
           PLATFORM: ${{ matrix.platform }}
+          MODE: ${{ inputs.mode }}
           MAX_BOT_TOKEN: ${{ matrix.platform == 'max' && secrets.MAX_BOT_TOKEN || '' }}
           TG_TOKEN: ${{ matrix.platform == 'tg' && secrets.TG_CHEKHOV_BOT_TOKEN || '' }}
