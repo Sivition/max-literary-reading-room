@@ -426,6 +426,10 @@ if __name__ == '__main__':
         publish(env['PLATFORM'], body, catalog[wid])
     elif event == 'workflow_dispatch':
         platform = env.get('PLATFORM')
+        requested = env.get('REQUESTED_PLATFORM', 'all') or 'all'
+        if requested != 'all' and requested != platform:
+            print(f'Skipping {platform} job: requested platform is {requested}')
+            sys.exit(0)
         mode = env.get('MODE', 'check')
         if mode == 'check':
             check_state(platform, catalog)

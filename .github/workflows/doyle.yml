@@ -30,7 +30,6 @@ jobs:
       fail-fast: false
       matrix:
         platform: [max, tg]
-    if: ${{ github.event_name == 'schedule' || inputs.platform == 'all' || inputs.platform == matrix.platform }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,6 +40,7 @@ jobs:
           CRON: ${{ github.event.schedule }}
           PLATFORM: ${{ matrix.platform }}
           MODE: ${{ inputs.mode }}
+          REQUESTED_PLATFORM: ${{ inputs.platform }}
           TG_DELETE_IDS: ${{ inputs.ids }}
           MAX_BOT_TOKEN: ${{ matrix.platform == 'max' && secrets.MAX_BOT_TOKEN || '' }}
           TG_TOKEN: ${{ matrix.platform == 'tg' && secrets.TG_CHEKHOV_BOT_TOKEN || '' }}
