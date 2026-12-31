@@ -2,7 +2,12 @@ name: Doyle Telegram and MAX
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/doyle.yml']
+    paths:
+      - '.github/workflows/doyle.yml'
+      - 'editorial/doyle.py'
+      - 'editorial/doyle-map.json'
+      - 'docs/doyle/data/catalog.json'
+  workflow_dispatch:
   schedule:
     - cron: '0 7 * * *'
     - cron: '0 16 * * *'
@@ -12,7 +17,7 @@ concurrency: doyle-publications
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:

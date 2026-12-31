@@ -63,6 +63,8 @@ def guard_chekhov():
     new = set(git(ROOT, "ls-files", "--others", "--exclude-standard", "--", "docs",
                   "editorial").decode().splitlines())
     for file in (changed | new) - CHEKHOV_SITE_CHANGES:
+        if file.startswith("docs/doyle/") or file.startswith("editorial/doyle"):
+            continue  # separate Doyle reading room, does not share Chekhov's catalog or shell
         require(re.fullmatch(r"docs/reader-runtime/(?:current\.json|reader-[a-f0-9]{64}\.js)", file),
                 f"Chekhov: protected file changed: {file}")
     catalog = (ROOT / "docs/data/catalog.json").read_bytes()

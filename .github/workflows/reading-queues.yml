@@ -17,16 +17,28 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          python3 -m py_compile editorial/doyle.py
+          python3 -m py_compile editorial/doyle.py editorial/doyle_approve.py
           python3 editorial/daily.py
           python3 editorial/wells_daily.py
+          DRY_RUN=1 python3 editorial/doyle.py
           PYTHONPATH=editorial python3 - <<'PY'
-          import json, datetime as dt
+          import json, datetime as dt, pathlib
           from daily import queue, sunday_notes, post
           q=json.load(open('editorial/doyle-calendar.json'))
           assert len(q)==len(set(q))==362 and all(0<len(p)<4096 for p in q)
           days=[r for r in queue if r['date'].startswith('2027') and dt.date.fromisoformat(r['date']).weekday()==6]
           assert len(days)==26 and {r['id'] for r in days}==set(sunday_notes)
           for r in days: assert post(r)['attachments']
-          print('Doyle 362 / Chekhov Sundays 26')
+          # Doyle calendar -> catalogue map
+          m=json.load(open('editorial/doyle-map.json'))['titles']
+          cat=json.load(open('docs/doyle/data/catalog.json'))
+          ids={w['id'] for w in cat['works']}
+          assert len(m)==61 and all(wid in ids for wid in m.values())
+          # encrypted vault index matches committed blobs (no key needed)
+          idx=json.load(open('vault/index.json'))['editions']
+          assert len(idx)==617
+          for eid,meta in idx.items():
+              p=pathlib.Path('vault/e')/(eid+'.bin')
+              assert p.is_file() and p.stat().st_size==meta['bytes'], eid
+          print('Doyle 362 / map 61 / vault 617 / Chekhov Sundays 26')
           PY

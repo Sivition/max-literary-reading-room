@@ -1,0 +1,5 @@
+vault/e/*.bin binary
+*.fb2.zip binary
+*.png binary
+*.jpg binary
+*.woff2 binary

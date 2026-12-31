@@ -1,0 +1,75 @@
+name: Doyle vault approval
+on:
+  workflow_dispatch:
+    inputs:
+      approve:
+        description: 'Edition IDs to publish: 838053, 838000-838010, work:2'
+        required: false
+        default: ''
+      revoke:
+        description: 'Edition IDs to withdraw back into the closed vault'
+        required: false
+        default: ''
+      confirm:
+        description: 'Type publish to confirm changes to the public reader'
+        required: true
+        default: ''
+permissions:
+  contents: write
+concurrency: doyle-vault-approval
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install AES support
+        run: python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet cryptography
+      - name: Apply publication decision
+        env:
+          DOYLE_VAULT_KEY: ${{ secrets.DOYLE_VAULT_KEY }}
+          APPROVE: ${{ inputs.approve }}
+          REVOKE: ${{ inputs.revoke }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "publish" ]; then echo "Confirmation must be exactly: publish"; exit 1; fi
+          args=()
+          if [ -n "$APPROVE" ]; then args+=(--approve "$APPROVE"); fi
+          if [ -n "$REVOKE" ]; then args+=(--revoke "$REVOKE"); fi
+          if [ ${#args[@]} -eq 0 ]; then echo "Nothing to do: fill approve and/or revoke"; exit 1; fi
+          python3 editorial/doyle_approve.py "${args[@]}"
+      - name: Validate reader data
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, collections
+          root = pathlib.Path('docs/doyle/data')
+          cat = json.loads((root / 'catalog.json').read_text(encoding='utf8'))
+          ids = set()
+          for w in cat['works']:
+              n = 0
+              for e in w['editions']:
+                  assert e['id'] not in ids, e['id']
+                  ids.add(e['id'])
+                  assert e['readable'] == bool(e.get('textPath'))
+                  if e['readable']:
+                      p = root / e['textPath']
+                      assert p.is_file(), p
+                      d = json.loads(p.read_text(encoding='utf8'))
+                      assert d['blocks'], p
+                      n += 1
+                  if e.get('status') == 'approved':
+                      assert e['textPath'] == 'data/editions/%s.json' % e['id'], e['id']
+              assert w['readableCount'] == n and w['available'] == (n > 0), w['id']
+          print('catalog ok:', len(ids), 'editions,', sum(w['readableCount'] for w in cat['works']), 'readable,', sum(w['available'] for w in cat['works']), 'readable works')
+          PY
+      - name: Commit and push
+        run: |
+          if [ -z "$(git status --porcelain -- docs/doyle/data)" ]; then echo "No public changes"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- docs/doyle/data
+          git commit -m "Doyle vault: update approved editions"
+          git pull --rebase origin main
+          git push origin HEAD:main
