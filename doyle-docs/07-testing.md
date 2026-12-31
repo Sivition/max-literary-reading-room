@@ -1,0 +1,112 @@
+# 07 · Тестирование и проверки
+
+## Автоматические проверки в CI
+
+- **Reading queues offline checks** (`reading-queues.yml`):
+  - `py_compile editorial/doyle.py editorial/doyle_approve.py`;
+  - `python editorial/daily.py`, `python editorial/wells_daily.py` (существующие самопроверки);
+  - `DRY_RUN=1 python editorial/doyle.py` — все 362 поста, маппинг, URL, кнопки, пин;
+  - инлайн-Python: `len(q)==len(set(q))==362`, длины < 4096; 26 воскресных постов Чехова;
+    `doyle-map.json` (61 название → существующие id); vault index (617) и соответствие размеров `.bin`.
+- **Reader checks** (`reader-checks.yml`): чеховский `docs/app.js`, уникальность ID, каталог, SW.
+- **Reader platform checks**: общий runtime.
+- **Doyle vault approval** содержит собственную валидацию каталога после одобрения.
+
+Последние прогоны на момент документации: `reading-queues` — **success** на `d8483aa`, `e3dff93`,
+`d39903b`; `reader-checks` — success; Pages — success. Первый `Doyle Telegram and MAX` (`52982289718`,
+push d8483aa) — **failure** по причине прав/верификации пинов; после исправлений ручные прогоны
+`check`/`setup` — success (MAX setup `52988698409`).
+
+## Локальные тесты (Playwright + Chromium)
+
+Установка (один раз):
+
+```powershell
+python -m pip install playwright beautifulsoup4 lxml pynacl cryptography
+python -m playwright install chromium
+```
+
+Локальный сервер:
+
+```powershell
+cd preview\docs
+python -m http.server 8765 --bind 127.0.0.1
+```
+
+### `work/test_reader.py` — основной функциональный прогон
+
+Отдельный контекст 1280×900 и мобильный 390×844. Проверяет:
+
+- загрузку каталога (64 из 64), 20 кнопок разделов;
+- поиск («баскервиль» → 1 карточка; мягкая морфология);
+- раздел «Шерлок Холмс» (66 карточек);
+- карточку «Собака Баскервилей»: 14 изданий, кнопки чтения, отсутствие «Скачать», 4 рекомендации;
+- чтение `w19`: 1547 блоков, URL `?book=29&edition=w19`, TOC (30 глав), переход по главе;
+- прогресс/время, изменение шрифта (18→20 px) и интерлиньяжа, цикл тем `light→paper→dark→light`;
+- дочитывание до 100%, панель finish, отметку «прочитано»;
+- перезагрузку: восстановление позиции (скролл > 500), темы `paper`, размера шрифта;
+- карточку «Продолжить», статистику `Прочитано: 1 из 64`;
+- избранное, историю, раздел прочитанных;
+- полный каталог (`allbooks`): закрытая «Знак четырёх» без кнопки «Читать», 3 pending-издания;
+- deep link `?book=2` (закрытая работа → карточка);
+- легаси `#b19` → `?book=29&edition=w19`;
+- случайную книгу; `?book=4` → автозапуск `w00`;
+- корневой маршрут `index.html?startapp=doyle_book_4` и `?startapp=doyle`;
+- мобильный вид: нет горизонтального скролла в каталоге и ридере, панель видна.
+
+Запуск:
+
+```powershell
+$env:PYTHONIOENCODING='utf-8'
+python work\test_reader.py            # итог: ERRORS: []
+```
+
+### `work/test_approved_reader.py` — vault-издания в ридере
+
+Временно одобряет `work:2` и `435219`, проверяет:
+
+- обычное FB2 `838053`: 2702 блока, TOC 91, переход по главе;
+- детали: 3 читаемых издания работы 2;
+- двуязычное табличное `435219` (работа 9): 593 `.trow`, 1186 `.tc`, > 93 тыс. символов;
+- мобильный ридер без overflow;
+- затем отзывает всё через `--revoke` и проверяет возврат каталога.
+
+### `work/test_approve.py` — vault-скрипт
+
+Approve `838053`, `work:2`, идемпотентность, `--list`, revoke, побайтовая идентичность
+`catalog.json` после цикла, отказ при неверном ключе.
+
+### `work/test_live.py` — боевой сайт
+
+Те же ключевые сценарии против `https://sivition.github.io/max-literary-reading-room/doyle/`:
+каталог 64, OG-мета, поиск, чтение, TOC, тема, deep link, `wikisource.html` (73 записи),
+корневой `?startapp=doyle_book_4`, мобильный overflow. Последний прогон — **все PASS**.
+
+### Прочие проверки
+
+```powershell
+node --check preview\docs\doyle\app.js
+python work\check_ids.py          # все $('id') из app.js существуют в index.html, нет дублей
+node --test preview\docs\wells\shared\reader-ui.test.cjs   # общий ReaderUI не сломан
+python work\check_approval_wf.py # компиляция python-блока из doyle-approve.yml
+```
+
+`release/prepare.py::guard_chekhov` запускается в release-процессе; локально его полный прогон
+требует базовый коммит `ad183f2…` (можно докачать `git fetch origin <sha>`) и аргументы draft.
+Проверка **наших** изменений отдельно: `work/check_guard.py` (список наших файлов против правил
+guard и сравнение `SiteTags` root `index.html` с `HEAD` — идентичны).
+
+## Ручная проверка в реальных клиентах (ещё не выполнена автоматически)
+
+- Открыть MAX-канал → закреп → обе кнопки (`Открыть читальню`, `Читать «Этюд…»`);
+  посты начнутся с 01.01.2027 (до этого cron безопасно выходит по дате).
+- Открыть TG-канал после выдачи прав и обновления пина; проверить URL-кнопки в Telegram WebView.
+- Проверить чтение на реальных iOS/Android (особенно `position:sticky` панели и восстановление скролла).
+
+## Скриншоты-артефакты (локально в `work/`, не в git)
+
+- `shot_catalog.png`, `shot_reader.png`, `shot_mobile_catalog.png`, `shot_mobile_reader.png`;
+- `shot_approved_desktop.png`, `shot_approved_mobile.png`, `shot_tables_desktop.png`;
+- `ref_chekhov_*.png`, `ref_christie_*.png`, `ref_wells_mobile.png`, `ref_doyle_mobile.png` —
+  сравнение с эталонными читалками;
+- `probe_open_0..2.png` — проверка старой TG-ссылки и start-param.

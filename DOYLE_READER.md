@@ -1,5 +1,9 @@
 # Читальня Артура Конан Дойла — документация
 
+> Полный комплект документации (архитектура, пайплайн данных, vault, каналы, Actions,
+> тесты, история, runbook, статус) — в каталоге **[`doyle-docs/`](doyle-docs/README.md)**.
+> Этот файл — краткое описание продукта и хранилища.
+
 Онлайн-читальня для Telegram и MAX: <https://sivition.github.io/max-literary-reading-room/doyle/>.
 Отдельное приложение внутри общего репозитория `Sivition/max-literary-reading-room`
 (ветка `main`, GitHub Pages публикует `docs/`). Читальни Чехова, Уэллса и Кристи

@@ -43,3 +43,28 @@
 ## Версия 12 — общий интерфейс MAX и Telegram
 
 [Единый мультиплатформенный регламент](MULTIPLATFORM_STANDARD.md). Одна кодовая база, каталог, календарь, интерфейс, закладки, чтение и локальный кеш. Новый docs/platform.js выбирает SDK по параметрам запуска или явному platform=telegram. MAX сохраняет прежние ссылки. Telegram использует свой BackButton, тему и ссылку шаринга, с браузерными fallback. В Telegram имя бота Чехова ещё не подтверждено; для привязки Main Mini App использовать https://sivition.github.io/max-literary-reading-room/?platform=telegram, затем указать подтверждённый username в адаптере. До этого Telegram-ссылки на книгу открывают общий веб-интерфейс. Личные данные чтения между платформами автоматически не синхронизируются. Новые функции по умолчанию делать для обеих платформ. Расписание MAX и существующие Telegram-публикации не менялись. Проверка маршрутизации и синтаксиса через Actions; живой запуск в приложениях проверяется отдельно.
+
+## Читальня Артура Конан Дойла
+
+Отдельная читальня Дойла развёрнута по адресу
+<https://sivition.github.io/max-literary-reading-room/doyle/> (73 издания Викитеки открыты,
+617 FB2-изданий хранятся в зашифрованном vault и публикуются после подтверждения прав).
+Каналы: MAX `-83052718548317`, Telegram `-1005772785233`.
+
+Полная документация (как устроено, как собирать данные, одобрять издания, управлять
+публикациями и закрепами, тестировать и восстанавливать состояние):
+
+- [`doyle-docs/README.md`](doyle-docs/README.md) — навигация и текущий статус;
+- [`doyle-docs/01-architecture.md`](doyle-docs/01-architecture.md) — архитектура и карта файлов;
+- [`doyle-docs/02-data-pipeline.md`](doyle-docs/02-data-pipeline.md) — архивы → каталог → сайт, Викитека;
+- [`doyle-docs/03-vault-and-rights.md`](doyle-docs/03-vault-and-rights.md) — шифрованное хранилище и одобрение;
+- [`doyle-docs/04-reader-frontend.md`](doyle-docs/04-reader-frontend.md) — фронтенд и план выравнивания с Честовым/Кристи;
+- [`doyle-docs/05-editorial-channels.md`](doyle-docs/05-editorial-channels.md) — 362 поста, MAX/TG, закрепы;
+- [`doyle-docs/06-workflows-secrets.md`](doyle-docs/06-workflows-secrets.md) — Actions и секреты;
+- [`doyle-docs/07-testing.md`](doyle-docs/07-testing.md) — тесты и проверки;
+- [`doyle-docs/08-history.md`](doyle-docs/08-history.md) — история создания;
+- [`doyle-docs/09-runbook.md`](doyle-docs/09-runbook.md) — типовые операции;
+- [`doyle-docs/STATUS.md`](doyle-docs/STATUS.md) — точное состояние и следующие шаги.
+
+Краткое описание продукта — [`DOYLE_READER.md`](DOYLE_READER.md).
+
