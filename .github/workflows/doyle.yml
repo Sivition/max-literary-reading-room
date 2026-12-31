@@ -1,0 +1,30 @@
+name: Doyle Telegram and MAX
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/doyle.yml']
+  schedule:
+    - cron: '0 7 * * *'
+    - cron: '0 16 * * *'
+permissions:
+  contents: read
+concurrency: doyle-publications
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [max, tg]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 editorial/doyle.py
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          PLATFORM: ${{ matrix.platform }}
+          MAX_BOT_TOKEN: ${{ matrix.platform == 'max' && secrets.MAX_BOT_TOKEN || '' }}
+          TG_TOKEN: ${{ matrix.platform == 'tg' && secrets.TG_CHEKHOV_BOT_TOKEN || '' }}
