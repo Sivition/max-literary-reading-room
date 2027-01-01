@@ -44,6 +44,8 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re, collections
           root = pathlib.Path('docs/doyle/data')
+          # textPath is relative to docs/doyle (e.g. data/wiki/w54.json, data/editions/<id>.json)
+          reader = root.parent
           cat = json.loads((root / 'catalog.json').read_text(encoding='utf8'))
           ids = set()
           for w in cat['works']:
@@ -53,7 +55,7 @@ jobs:
                   ids.add(e['id'])
                   assert e['readable'] == bool(e.get('textPath'))
                   if e['readable']:
-                      p = root / e['textPath']
+                      p = reader / e['textPath']
                       assert p.is_file(), p
                       d = json.loads(p.read_text(encoding='utf8'))
                       assert d['blocks'], p
