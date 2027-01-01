@@ -79,6 +79,29 @@ def resolve(posts, titles, i):
     raise SystemExit(f'Post {i}: cannot resolve a work')
 
 
+def scheduled_index(now, cron):
+    """Calendar index of the post a (possibly delayed) GitHub schedule run should publish, or None.
+
+    GitHub Actions cron in this repo is often delayed by hours. A delayed run on the same
+    Moscow day still delivers its slot (like telegram_daily.py). An evening run that crosses
+    Moscow midnight (16:00 UTC + 3:00 = 19:00 MSK, delays over 5 hours) still belongs to the
+    previous day's evening slot.
+    """
+    slots = {'0 7 * * *': 0, '0 16 * * *': 1}
+    if cron not in slots:
+        raise SystemExit('Unknown schedule: ' + str(cron))
+    slot = slots[cron]
+    day = (now.date() - dt.date(2027, 1, 1)).days
+    if now.hour < 10 and slot == 1:
+        day -= 1
+        ready = True
+    else:
+        ready = now.hour >= 10 + 9 * slot
+    if not ready or not 0 <= day < 181:
+        return None
+    return 2 * day + slot
+
+
 def readable_edition(work):
     return next((e for e in work['editions'] if e.get('readable') and e.get('textPath')), None)
 
@@ -438,16 +461,9 @@ if __name__ == '__main__':
             sys.exit('Check delivery before retrying a post.')
         now = dt.datetime.now(moscow)
         posts = load_posts()
-        day = (now.date() - dt.date(2027, 1, 1)).days
-        slots = {'0 7 * * *': 0, '0 16 * * *': 1}
-        if env.get('CRON') not in slots:
-            sys.exit('Unknown schedule: ' + str(env.get('CRON')))
-        slot = slots[env['CRON']]
-        # Same tolerance as telegram_daily.py: deliver a slot whenever its cron run
-        # fires later the same Moscow day (GitHub schedules are often delayed by hours).
-        if not 0 <= day < 181 or now.hour < 10 + 9 * slot:
+        i = scheduled_index(now, env.get('CRON'))
+        if i is None:
             sys.exit(0)
-        i = 2 * day + slot
         body = posts[i]
         wid = resolve(posts, load_map(), i)
         publish(env['PLATFORM'], body, catalog[wid])

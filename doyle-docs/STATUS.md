@@ -26,8 +26,9 @@
   Проверено: `has_main_web_app=true` (прогон `53116034474`), `work/test_startapp.py` и
   `work/test_live_startapp.py` — все PASS на бою.
 - **Расписание:** окно публикации приведено к логике `telegram_daily.py` (слот 0 — при
-  `now.hour >= 10`, слот 1 — при `now.hour >= 19` МСК): задержанный GitHub-cron в пределах
-  московских суток всё равно доставляет пост, а не пропускает его.
+  `now.hour >= 10`, слот 1 — при `now.hour >= 19` МСК), плюс вечерний cron, переваливший за
+  московскую полночь, доставляет вчерашний слот 1 (`scheduled_index`, `work/test_schedule.py`):
+  задержанный GitHub-cron не теряет пост.
 - Функциональные тесты `work/test_reader.py` (v3/v4), vault-тесты `test_approve.py` /
   `test_approved_reader.py`, боевой `test_live.py` — **все PASS**; CI (reading-queues,
   reader-checks, Pages) зелёные.
