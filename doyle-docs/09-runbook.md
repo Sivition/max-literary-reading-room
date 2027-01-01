@@ -70,10 +70,13 @@ python editorial\doyle_approve.py --revoke 838053
   (ключ — точная строка в кавычках из поста, значение — `workId`).
 - Проверить: `cd preview; $env:DRY_RUN='1'; python editorial\doyle.py`.
 - Закоммитить; `reading-queues` проверит сам.
-- Ручная отправка поста **вне расписания** текущим workflow не поддерживается (только check/setup/cleanup).
-  Варианты: временно добавить режим `publish-now` в `doyle.py` + workflow input, либо запустить
-  локально с секретами в env (`MAX_BOT_TOKEN`, `TG_TOKEN`) и `EVENT=schedule CRON='0 7 * * *'`
-  (учтите: индекс поста зависит от текущей даты — для конкретного поста нужна ручная правка `i`).
+- Ручная отправка поста **вне расписания** (если GitHub пропустил/сильно задержал cron):
+  `mode=publish`, `platform=max|tg|all`, `ids=<индекс поста 0..361>` —
+  `python work\dispatch.py publish tg 0`. Индекс — позиция в `doyle-calendar.json`
+  (`i = 2*day + slot`, день 0 = 01.01.2027). Защита: `publish_index()` проверяет диапазон;
+  MAX пропускает точный дубль текста среди последних 20 сообщений; для TG дедупа нет —
+  запускайте только если соответствующего schedule-прогона ещё не было (проверить
+  `python work\sched_runs.py`), иначе будет два одинаковых поста.
 
 ## Д. Обновить закрепы
 

@@ -47,8 +47,11 @@
     задерживает; вчерашний `0 16 * * *` стартовал в 21:38 UTC с задержкой 5 ч 38 мин).
     Слот 0 (пост 0, «📖 «Голубой карбункул»») ещё не опубликован. Ждём schedule-run;
     `scheduled_index(now, '0 7 * * *')` при запуске до московской полуночи вернёт индекс 0.
-    Если GitHub так и не запустит cron — опубликовать слот вручную (режим `publish` пока не
-    добавлен; варианты — в [09-runbook.md](09-runbook.md#г-обновить-тексткалендарь-постов)).
+    Если GitHub так и не запустит cron — опубликовать слот вручную новым режимом `publish`
+    (добавлен 01.01.2027): `python work\dispatch.py publish all 0` (или `tg 0` / `max 0`);
+    для TG дедупа нет — запускать, только если schedule-прогона ещё не было
+    (`python work\sched_runs.py`). Подробности — в
+    [09-runbook.md](09-runbook.md#г-обновить-тексткалендарь-постов).
 - Функциональные тесты `work/test_reader.py` (v3/v4), vault-тесты `test_approve.py` /
   `test_approved_reader.py`, боевой `test_live.py` — **все PASS**; CI (reading-queues,
   reader-checks, Pages) зелёные.

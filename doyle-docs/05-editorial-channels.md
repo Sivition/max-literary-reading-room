@@ -54,6 +54,7 @@
 | `EVENT=workflow_dispatch`, `MODE=check` | **только чтение**: состояние канала, права бота, пин, последние сообщения, getUpdates (TG) |
 | `EVENT=workflow_dispatch`, `MODE=setup` | reconcile закрепа (правка/переиспользование/новое сообщение + pin + верификация) |
 | `EVENT=workflow_dispatch`, `MODE=cleanup-tg`, `TG_DELETE_IDS=6,7` | удалить сообщения TG (только платформа tg) |
+| `EVENT=workflow_dispatch`, `MODE=publish`, `TG_DELETE_IDS=<индекс>` | ручная отправка поста очереди `0..361` (например, если GitHub пропустил cron); работает для `max`, `tg`, `all` |
 | любой другой запуск (push, локально) | офлайн `dry_run()` без сети и токенов |
 
 Дополнительные переменные: `PLATFORM=max|tg`, `REQUESTED_PLATFORM=all|max|tg`

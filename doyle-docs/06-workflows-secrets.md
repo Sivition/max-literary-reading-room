@@ -4,7 +4,7 @@
 
 | Файл | Триггеры | Что делает |
 |---|---|---|
-| `.github/workflows/doyle.yml` | `schedule: 0 7 * * *`, `0 16 * * *` UTC; `workflow_dispatch` (inputs `mode`, `platform`, `ids`) | Матрица `max`/`tg`: cron — публикация слота; dispatch — `check`/`setup`/`cleanup-tg`. На push **не** запускается (изменено после первого неудачного прогона, чтобы push не мутировал каналы) |
+| `.github/workflows/doyle.yml` | `schedule: 0 7 * * *`, `0 16 * * *` UTC; `workflow_dispatch` (inputs `mode`, `platform`, `ids`) | Матрица `max`/`tg`: cron — публикация слота; dispatch — `check`/`setup`/`cleanup-tg`/`publish` (ручная отправка поста по индексу очереди в `ids`). На push **не** запускается (изменено после первого неудачного прогона, чтобы push не мутировал каналы) |
 | `.github/workflows/doyle-approve.yml` | только `workflow_dispatch` (inputs `approve`, `revoke`, `confirm`) | Расшифровка vault, запись `data/editions/`, валидация каталога, коммит и push в `main` |
 | `.github/workflows/reading-queues.yml` | push по `editorial/*.py`, `doyle-calendar.json`, этому workflow и `docs/data/daily-calendar.json`; dispatch | `py_compile`, dry-run `doyle.py`, проверка 362/61/vault 617, чеховских воскресений |
 | `.github/workflows/reader-checks.yml` | push с `docs/**` | Проверки чеховского `docs/app.js`, ID, каталога, SW (не проверяет `docs/doyle/app.js`, но и не мешает) |
@@ -56,10 +56,11 @@
 ## Как запустить workflow вручную через API
 
 ```powershell
-# mode: check | setup | cleanup-tg ; platform: all | max | tg
+# mode: check | setup | cleanup-tg | publish ; platform: all | max | tg
 python work\dispatch.py check all
 python work\dispatch.py setup max
 python work\dispatch.py cleanup-tg tg 6
+python work\dispatch.py publish tg 0     # ручная отправка поста 0 очереди в TG (и max 0 / all 0)
 ```
 
 `work/dispatch.py` вызывает `POST /actions/workflows/doyle.yml/dispatches` с `ref=main` и `inputs`.

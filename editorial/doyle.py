@@ -102,6 +102,17 @@ def scheduled_index(now, cron):
     return 2 * day + slot
 
 
+def publish_index(raw, total):
+    """Queue index for the manual publish mode (workflow input `ids`), validated."""
+    raw = (raw or '').strip()
+    if not raw.isdigit():
+        raise SystemExit('publish: set workflow input ids to the queue post index (0..%d)' % (total - 1))
+    i = int(raw)
+    if not 0 <= i < total:
+        raise SystemExit('publish: post index %d is out of range 0..%d' % (i, total - 1))
+    return i
+
+
 def readable_edition(work):
     return next((e for e in work['editions'] if e.get('readable') and e.get('textPath')), None)
 
@@ -498,6 +509,14 @@ if __name__ == '__main__':
                     print('TG deleted message', mid)
                 except SystemExit as e:
                     print('TG delete failed for', mid, ':', e)
+        elif mode == 'publish':
+            # Emergency manual publication of a calendar post (queue index in TG_DELETE_IDS / input ids).
+            posts = load_posts()
+            i = publish_index(env.get('TG_DELETE_IDS'), len(posts))
+            body = posts[i]
+            wid = resolve(posts, load_map(), i)
+            print(f'Manual publish: post {i} -> work {wid} on {platform}')
+            publish(platform, body, catalog[wid])
         else:
             raise SystemExit('Unknown MODE: ' + str(mode))
     else:

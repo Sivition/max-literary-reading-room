@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check = read-only; setup = reconcile pins; cleanup-tg = delete messages from ids'
+        description: 'check = read-only; setup = reconcile pins; cleanup-tg = delete messages from ids; publish = send queue post ids manually'
         type: choice
-        options: ['check', 'setup', 'cleanup-tg']
+        options: ['check', 'setup', 'cleanup-tg', 'publish']
         default: 'check'
       platform:
         description: 'Which channel(s) to act on'
@@ -13,7 +13,7 @@ on:
         options: ['all', 'max', 'tg']
         default: 'all'
       ids:
-        description: 'Telegram message ids for cleanup-tg (comma-separated)'
+        description: 'Telegram message ids for cleanup-tg (comma-separated) OR queue post index (0..361) for publish'
         required: false
         default: ''
   schedule:
