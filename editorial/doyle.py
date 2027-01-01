@@ -443,7 +443,9 @@ if __name__ == '__main__':
         if env.get('CRON') not in slots:
             sys.exit('Unknown schedule: ' + str(env.get('CRON')))
         slot = slots[env['CRON']]
-        if not 0 <= day < 181 or not (10 + 9 * slot <= now.hour < (19 if not slot else 24)):
+        # Same tolerance as telegram_daily.py: deliver a slot whenever its cron run
+        # fires later the same Moscow day (GitHub schedules are often delayed by hours).
+        if not 0 <= day < 181 or now.hour < 10 + 9 * slot:
             sys.exit(0)
         i = 2 * day + slot
         body = posts[i]
