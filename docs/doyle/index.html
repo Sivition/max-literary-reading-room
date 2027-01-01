@@ -23,7 +23,7 @@
 <meta name="twitter:image" content="https://sivition.github.io/max-literary-reading-room/doyle/og.jpg">
 <title>Читальня Артура Конан Дойла</title>
 <script src="https://st.max.ru/js/max-web-app.js"></script>
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header class="masthead">
@@ -56,15 +56,17 @@
   <button id="back" type="button">← К каталогу</button>
   <div id="book-details"></div>
   <div id="reader-controls" hidden>
-    <button id="back-inline" type="button" title="Вернуться в каталог">← Каталог</button>
-    <button id="toc-btn" type="button" aria-expanded="false">Оглавление</button>
-    <button id="editions-btn" type="button">Издания</button>
-    <button id="back-top" type="button" aria-label="Наверх">↑</button>
-    <span class="grow"></span>
-    <button id="line-minus" type="button" aria-label="Уменьшить межстрочный интервал" title="Межстрочный интервал меньше">↕−</button>
-    <button id="line-plus" type="button" aria-label="Увеличить межстрочный интервал" title="Межстрочный интервал больше">↕+</button>
-    <button id="font-minus" type="button" aria-label="Уменьшить шрифт" title="Шрифт меньше">А−</button>
-    <button id="font-plus" type="button" aria-label="Увеличить шрифт" title="Шрифт больше">А+</button>
+    <div class="tb-row">
+      <button id="back-inline" type="button" class="tb-back" title="Вернуться в каталог">← Каталог</button>
+      <button id="toc-btn" type="button" aria-expanded="false">Оглавление</button>
+      <button id="editions-btn" type="button">Издания</button>
+      <span class="tb-spacer"></span>
+      <button id="line-minus" type="button" aria-label="Уменьшить межстрочный интервал" title="Межстрочный интервал меньше">↕−</button>
+      <button id="line-plus" type="button" aria-label="Увеличить межстрочный интервал" title="Межстрочный интервал больше">↕+</button>
+      <button id="font-minus" type="button" aria-label="Уменьшить шрифт" title="Шрифт меньше">А−</button>
+      <button id="font-plus" type="button" aria-label="Увеличить шрифт" title="Шрифт больше">А+</button>
+      <button id="back-top" type="button" aria-label="Наверх" title="Наверх">↑</button>
+    </div>
     <div class="reading-status"><progress id="read-progress" max="100" value="0" aria-label="Процент прочитанного"></progress><span id="read-info">0%</span></div>
   </div>
   <div id="toc-panel" hidden></div>
@@ -79,6 +81,6 @@
   <p><a href="wikisource.html">Старая версия читальни</a> — прямое чтение 73 изданий Викитеки с загрузкой текстов с сайта Викитеки (сохранена для совместимости со старыми ссылками вида <code>#b19</code>).</p>
 </footer>
 <noscript><p style="padding:20px">Для работы читальни нужен JavaScript.</p></noscript>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

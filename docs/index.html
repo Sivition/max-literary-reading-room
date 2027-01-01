@@ -3,7 +3,7 @@
 <head><script id="wells-route">
 (()=>{
  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));
- const key=q.get('WebAppStartParam')||h.get('WebAppStartParam')||new URLSearchParams(h.get('WebAppData')||q.get('WebAppData')).get('start_param')||q.get('startapp')||'';
+ const key=q.get('WebAppStartParam')||h.get('WebAppStartParam')||q.get('tgWebAppStartParam')||h.get('tgWebAppStartParam')||new URLSearchParams(h.get('WebAppData')||q.get('WebAppData')||h.get('tgWebAppData')||q.get('tgWebAppData')||'').get('start_param')||q.get('startapp')||h.get('startapp')||'';
  const m=/^wells(?:_book_([1-9][0-9]*))?$/.exec(key);
  if(m){const u=new URL('wells/',location.href);if(m[1])u.searchParams.set('book',m[1]);u.hash=location.hash;location.replace(u.href)}
  const d=/^doyle(?:_book_([1-9][0-9]*))?$/.exec(key);

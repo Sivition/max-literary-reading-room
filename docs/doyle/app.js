@@ -5,6 +5,7 @@ const $=id=>document.getElementById(id);
 if(/Telegram/i.test(navigator.userAgent)&&!(window.Telegram&&window.Telegram.WebApp)){
   const s=document.createElement('script');
   s.src='https://telegram.org/js/telegram-web-app.js'; s.async=true;
+  s.onload=()=>{try{const a=activeWebApp();if(a){if(a.ready)a.ready();if(a.expand)a.expand()}}catch{}};
   document.head.appendChild(s);
 }
 function activeWebApp(){
@@ -207,7 +208,10 @@ function showLibrary(next,push){
   window.scrollTo(0,0);
 }
 function changeRoute(params){
-  const url=new URL(location.href); url.hash='';
+  const url=new URL(location.href);
+  // Keep Telegram's launch hash (#tgWebAppData=...): the SDK is injected on demand
+  // and reads it after the first route change. Clear legacy #bN anchors and the rest.
+  if(!/tgWebApp/i.test(url.hash))url.hash='';
   for(const [k,v] of Object.entries(params)){if(v===null||v===undefined||v==='')url.searchParams.delete(k);else url.searchParams.set(k,String(v))}
   try{history.pushState({},'',url)}catch{}
 }
@@ -344,11 +348,22 @@ function buildToc(entries){
   }
   panel.append(ol);
 }
+function titlePage(w,e){
+  const head=el('header','titlepage');
+  const eyebrow=[state.catTitle[w.category]||'',w.year?String(w.year):''].filter(Boolean).join(' · ');
+  if(eyebrow)head.append(el('div','tp-eyebrow',eyebrow.toUpperCase()));
+  head.append(el('h1','tp-title',editionTitle(e)));
+  head.append(el('div','tp-author','Артур Конан Дойл'));
+  if(e.translator&&e.translator.trim())head.append(el('div','tp-translator','Перевод: '+e.translator.trim()));
+  const rule=el('div','tp-rule'); rule.append(el('i'),el('span',undefined,'✦'),el('i'));
+  head.append(rule);
+  return head;
+}
 function renderText(w,e,data){
   const art=$('book-text'); art.replaceChildren();
   const frag=document.createDocumentFragment();
-  frag.append(el('h4','reading-title',editionTitle(e)));
-  const toc=[]; const seenIds=new Set(); let hn=0;
+  frag.append(titlePage(w,e));
+  const toc=[]; const seenIds=new Set(); let bodyStarted=false;
   const blocks=Array.isArray(data.blocks)?data.blocks:[];
   for(let i=0;i<blocks.length;i++){
     const b=blocks[i]; if(!Array.isArray(b))continue;
@@ -369,6 +384,14 @@ function renderText(w,e,data){
     }
     const text=kind==='p'||kind==='h'||kind==='li'||kind==='poem'||kind==='cite'?String(b[b.length-1]||''):blockText(b);
     if(!text||!text.trim())continue;
+    // The title page already renders title/author: drop the duplicate leading blocks,
+    // but keep a zero-height anchor so FB2 toc offsets still resolve.
+    if(!bodyStarted&&(kind==='h'||kind==='author')){
+      const anchor=el('i','blk-anchor'); anchor.dataset.i=String(i); anchor.id='h-'+i;
+      anchor.setAttribute('aria-hidden','true'); frag.append(anchor);
+      continue;
+    }
+    bodyStarted=true;
     if(kind==='h'){
       const lvl=clamp(Number(b[1])||1,1,3);
       const h=el('h5','blk h h'+lvl,text); h.dataset.i=String(i);
@@ -468,10 +491,24 @@ function backToDetails(){
 }
 
 /* ---------- routing / init ---------- */
+function startParamKey(){
+  const p=new URLSearchParams(location.search), h=new URLSearchParams(location.hash.slice(1));
+  let key=p.get('startapp')||p.get('WebAppStartParam')||h.get('WebAppStartParam')||p.get('tgWebAppStartParam')||h.get('tgWebAppStartParam')||p.get('start_param')||h.get('start_param')||'';
+  if(!key){try{const a=activeWebApp();key=(a&&a.initDataUnsafe&&a.initDataUnsafe.start_param)||''}catch{}}
+  if(!key){try{key=new URLSearchParams(h.get('tgWebAppData')||p.get('tgWebAppData')||h.get('WebAppData')||p.get('WebAppData')||'').get('start_param')||''}catch{}}
+  return key;
+}
 function route(){
   const p=new URLSearchParams(location.search);
-  const book=Number(p.get('book')); const edId=p.get('edition');
+  let book=Number(p.get('book')); const edId=p.get('edition');
+  let fromStart=false;
+  if(!book){
+    // Direct Mini App launch (t.me/<bot>?startapp=doyle_book_<id> or ...=doyle) without the root redirect.
+    const m=/^doyle(?:_book_([1-9][0-9]*))?$/.exec(startParamKey());
+    if(m&&m[1]){book=Number(m[1]); fromStart=true}
+  }
   if(book&&state.works.some(w=>w.id===book)){
+    if(fromStart){const u=new URL(location.href);u.searchParams.set('book',String(book));try{history.replaceState({},'',u)}catch{}}
     const w=state.works.find(x=>x.id===book);
     if(edId){
       const e=w.editions.find(x=>x.id===edId&&x.readable);

@@ -18,7 +18,13 @@ MAX_CHAT = -83052718548317
 CHANNEL_TITLE = 'Книги Артура Конан Дойла'
 SIGNATURE = 'Читальня Артура Конан Дойла'
 TG_BOT = 'chehovreadingroombot'
+TG_APP = 'https://t.me/' + TG_BOT
 MAX_BOT = 'se1000000160_bot'
+
+
+def tg_app_url(payload=None):
+    """Telegram Mini App link: opens the reader inside Telegram, like Chekhov/Christie."""
+    return TG_APP + ('?startapp=' + payload if payload else '?startapp')
 
 
 def tg(method, **data):
@@ -86,7 +92,11 @@ def work_url(work):
 
 
 def tg_markup(work):
-    return {'inline_keyboard': [[{'text': 'Читать' if work['available'] else 'В каталоге', 'url': work_url(work)}]]}
+    # The button must open the Telegram Main Mini App (t.me/<bot>?startapp=...),
+    # not the raw GitHub Pages URL: on start_param doyle_book_<id> the root app
+    # routes to /doyle/?book=<id>.
+    return {'inline_keyboard': [[{'text': 'Читать' if work['available'] else 'В каталоге',
+                                  'url': tg_app_url(f"doyle_book_{work['id']}")}]]}
 
 
 def max_buttons(work):
@@ -119,6 +129,10 @@ def check_channels(platform):
 def publish(platform, body, work):
     check_channels(platform)
     if platform == 'tg':
+        me = tg('getMe')
+        if me.get('has_main_web_app') is not True:
+            raise SystemExit('Telegram publish blocked: @' + str(me.get('username')) +
+                             ' has no Main Mini App (has_main_web_app != true), so t.me/<bot>?startapp buttons would not open the reader.')
         res = tg('sendMessage', chat_id=TG_CHAT, text=body, protect_content=True,
                  reply_markup=tg_markup(work))
         assert res.get('message_id')
@@ -177,7 +191,8 @@ def check_state(platform, catalog):
     info = check_channels(platform)
     if platform == 'tg':
         me = tg('getMe')
-        print('TG chat:', info.get('id'), repr(info.get('title')), info.get('type'), 'bot', me.get('username'), me.get('id'))
+        print('TG chat:', info.get('id'), repr(info.get('title')), info.get('type'), 'bot', me.get('username'), me.get('id'),
+              'has_main_web_app', me.get('has_main_web_app'))
         try:
             admins = tg('getChatAdministrators', chat_id=TG_CHAT)
             for a in admins:
@@ -300,6 +315,13 @@ def tg_bot_rights():
 
 def setup_tg(catalog):
     info = check_channels('tg')
+    me = tg('getMe')
+    if me.get('has_main_web_app') is not True:
+        raise SystemExit(
+            'TG_SETUP_BLOCKED: у бота @' + TG_BOT + ' нет Main Mini App (has_main_web_app != true). '
+            'Без него кнопки t.me/' + TG_BOT + '?startapp=... не откроют читальню. '
+            'В @BotFather → Bot Settings → Configure Mini App включите Main Mini App на '
+            'https://sivition.github.io/max-literary-reading-room/ и повторите запуск. Сообщения не отправлялись.')
     rights = tg_bot_rights()
     if not rights.get('can_edit_messages'):
         raise SystemExit(
@@ -309,16 +331,17 @@ def setup_tg(catalog):
             ' → включите «Редактирование сообщений» (и при необходимости «Удаление сообщений»), '
             'затем снова запустите workflow с mode=setup. Сообщения не отправлялись.')
     w = pin_work(catalog)
-    url = work_url(w)
-    markup = {'inline_keyboard': [[{'text': 'Открыть читальню', 'url': BASE},
-                                   {'text': f"Читать «{w['title']}»", 'url': url}]]}
+    app_url = tg_app_url('doyle')
+    book_url = tg_app_url(f"doyle_book_{w['id']}")
+    markup = {'inline_keyboard': [[{'text': 'Открыть читальню', 'url': app_url},
+                                   {'text': f"Читать «{w['title']}»", 'url': book_url}]]}
 
     def same(m):
         if not m or m.get('text') != PIN_TEXT:
             return False
         rows = (m.get('reply_markup') or {}).get('inline_keyboard') or []
         urls = [b.get('url') for row in rows for b in row]
-        return urls == [BASE, url]
+        return urls == [app_url, book_url]
 
     def ours(m):
         return bool(m) and is_ours(m.get('text'))
@@ -384,7 +407,8 @@ def dry_run():
             e = readable_edition(w)
             assert e and e['readable'] and (ROOT / 'docs/doyle' / e['textPath']).is_file(), (wid, e)
         tgm = tg_markup(w)
-        assert tgm['inline_keyboard'][0][0]['url'] == url
+        assert tgm['inline_keyboard'][0][0]['url'] == tg_app_url(f"doyle_book_{wid}"), (i, tgm)
+        assert tgm['inline_keyboard'][0][0]['url'].startswith('https://t.me/' + TG_BOT + '?startapp=doyle_book_')
         mb = max_buttons(w)
         assert mb and mb[0]['payload']['buttons'][0][0]['payload'] == f"doyle_book_{wid}"
         resolved.append(wid)
@@ -392,6 +416,7 @@ def dry_run():
         assert wid in catalog, (t, wid)
     w = pin_work(catalog)
     assert w['id'] in catalog and w['available']
+    assert tg_app_url('doyle') == 'https://t.me/chehovreadingroombot?startapp=doyle'
     _, pin_payload, expected = max_pin_payload(catalog)
     assert button_payloads({'body': {'attachments': pin_payload['attachments']}}) == expected
     assert work_url(w).startswith(BASE + '?book=1')
