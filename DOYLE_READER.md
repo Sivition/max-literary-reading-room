@@ -150,23 +150,28 @@ $env:DRY_RUN='1'; python editorial/doyle.py
 - CI: `reading-queues.yml` (362 поста, маппинг 61, vault 617, dry-run),
   `reader-checks.yml` (чеховский shell), `doyle.yml`.
 
-## Статус запуска (01.01.2027, 12:00 МСК)
+## Статус запуска (01.01.2027, ~16:00 МСК)
 
 - Сайт задеплоен и прошёл боевой smoke-тест (`work/test_live.py`): каталог 64, поиск, чтение, TOC,
   темы, deep links, старый `wikisource.html`, корневой маршрут `?startapp=doyle_book_4`, мобильный вид.
 - 01.01.2027: титульный разворот и компактная панель ридера (как у Чехова), TG-кнопки через
   Main Mini App (`t.me/ChehovReadingRoomBot?startapp=...`); `work/test_startapp.py` и
   `work/test_live_startapp.py` — все PASS; `has_main_web_app=true` (прогон `53116034474`).
-  Для старых браузерных ссылок (старый пин `index.html?v=1#b2`, браузер Telegram, переход
+  Для старых браузерных ссылок (`index.html?v=1#b2`, браузер Telegram, переход
   с `web.telegram.org`) показывается полоса «Открыть в мини-приложении» с актуальной
   t.me-ссылкой; `work/test_tg_banner.py` — все PASS локально и на Pages (`c46eb35`,
   `styles.css?v=4`, `app.js?v=5`).
 - MAX: закреп обновлён (сообщение `mid.ffffb476…cab758d10a2`, кнопки `doyle` и `doyle_book_1`),
   верифицировано через API; у бота права `write` + `pin_message` без редактирования.
-- Telegram: закреп id 4 пока старый (прямые github.io-ссылки); бот имеет только post-право,
-  без edit/delete/pin. Требуется выдать права администратора вручную, затем dispatch
-  `mode=setup, platform=tg` и при необходимости `mode=cleanup-tg, ids=6`. Подробности и ID —
-  в `doyle-docs/STATUS.md` и `STATE_DOYLE.md` в корне рабочей папки.
+- Telegram: 01.01.2027 ~15:30 МСК владелец выдал боту права «Изменение сообщений» и «Удаление
+  сообщений». `setup tg` (`53138729585`) отредактировал существующий пин `message_id=4` на
+  `PIN_TEXT` с кнопками `t.me/chehovreadingroombot?startapp=doyle` и `?startapp=doyle_book_1`;
+  `cleanup-tg tg 6` (`53138966729`) удалил дубликат-кандидат `message_id=6`; контрольный
+  `check tg` (`53138822405`) подтвердил пин 4 с t.me-кнопками. В Telegram Web K клик по
+  кнопке пина открывает диалог запуска веб-приложения «Читальня Чехова». Подробности — в
+  `doyle-docs/STATUS.md` и `STATE_DOYLE.md`.
+- Расписание: 01.01.2027 cron `0 7 * * *` к 16:00 МСК не создал schedule-run (GitHub сильно
+  задерживает; вчерашний `0 16 * * *` стартовал в 21:38 UTC). Слот 0 (пост 0) ждёт публикации.
 - Vault-секрет `DOYLE_VAULT_KEY` установлен; ни одного FB2-издания в публичном каталоге пока нет.
 
 ## Ограничения и следующие шаги

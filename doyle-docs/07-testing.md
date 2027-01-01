@@ -18,6 +18,11 @@
 пинов; после исправлений ручные прогоны `check`/`setup` — success (MAX setup `52988698409`).
 01.01.2027: `check all` (`53116034474`) подтвердил `has_main_web_app=true`, `can_edit_messages=false`;
 `work/test_startapp.py` и `work/test_live_startapp.py` — все PASS на `bf1fad7`.
+После выдачи прав (владелец, ~15:30 МСК): `check tg` `53138637184` — `can_edit_messages=true`,
+`can_delete_messages=true`; `setup tg` `53138729585` — `Telegram: edited existing pin 4`,
+`Telegram pinned message verified: 4`; `cleanup-tg tg 6` `53138966729` — `TG deleted message 6`;
+контрольный `check tg` `53138822405` — пин 4 = `PIN_TEXT` с t.me-кнопками
+(`?startapp=doyle`, `?startapp=doyle_book_1`).
 
 ## Локальные тесты (Playwright + Chromium)
 
@@ -137,8 +142,11 @@ guard и сравнение `SiteTags` root `index.html` с `HEAD` — иден�
 - Открыть MAX-канал → закреп → обе кнопки (`Открыть читальню`, `Читать «Этюд…»`);
   посты начнутся с 01.01.2027 (до этого cron безопасно выходит по дате).
 - Открыть TG-канал: кнопки новых постов (`t.me/ChehovReadingRoomBot?startapp=doyle_book_<id>`)
-  должны открывать Mini App внутри Telegram; после выдачи прав и `setup` — проверить старый
-  закреп (он тоже станет t.me-ссылками) и удалить дубликат `cleanup-tg ids=6`.
+  должны открывать Mini App внутри Telegram. На 01.01.2027 права боту выданы, пин `id 4`
+  отредактирован на t.me-кнопки, дубликат `id 6` удалён прогоном `cleanup-tg`; в Telegram Web K
+  кнопка пина открывает диалог запуска веб-приложения «Читальня Чехова». Осталось проверить
+  реальный запуск читалки внутри клиента (iOS/Android/Desktop) и первый плановый пост (cron
+  `0 7 * * *` 01.01.2027 к 16:00 МСК ещё не стартовал — GitHub задерживает).
 - Проверить чтение на реальных iOS/Android (особенно `position:sticky` панели и восстановление скролла).
 
 ## Скриншоты-артефакты (локально в `work/`, не в git)
