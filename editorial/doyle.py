@@ -18,13 +18,16 @@ MAX_CHAT = -83052718548317
 CHANNEL_TITLE = 'Книги Артура Конан Дойла'
 SIGNATURE = 'Читальня Артура Конан Дойла'
 TG_BOT = 'chehovreadingroombot'
-TG_APP = 'https://t.me/' + TG_BOT
+# Doyle has its own named Direct Link Mini App (BotFather /newapp, short name "doyle",
+# URL .../max-literary-reading-room/doyle/). The bot's Main Mini App is the Chekhov
+# reader at a different host, so the shared ?startapp= link would open Chekhov.
+TG_APP = 'https://t.me/' + TG_BOT + '/doyle'
 MAX_BOT = 'se1000000160_bot'
 
 
 def tg_app_url(payload=None):
-    """Telegram Mini App link: opens the reader inside Telegram, like Chekhov/Christie."""
-    return TG_APP + ('?startapp=' + payload if payload else '?startapp')
+    """Telegram Mini App link: opens the Doyle named mini app inside Telegram."""
+    return TG_APP + ('?startapp=' + payload if payload else '')
 
 
 def tg(method, **data):
@@ -126,9 +129,9 @@ def work_url(work):
 
 
 def tg_markup(work):
-    # The button must open the Telegram Main Mini App (t.me/<bot>?startapp=...),
-    # not the raw GitHub Pages URL: on start_param doyle_book_<id> the root app
-    # routes to /doyle/?book=<id>.
+    # The button opens the Doyle named Direct Link Mini App
+    # (t.me/<bot>/doyle?startapp=doyle_book_<id>), not the raw GitHub Pages URL.
+    # The Doyle app reads tgWebAppStartParam and opens ?book=<id>.
     return {'inline_keyboard': [[{'text': 'Читать' if work['available'] else 'В каталоге',
                                   'url': tg_app_url(f"doyle_book_{work['id']}")}]]}
 
@@ -353,9 +356,9 @@ def setup_tg(catalog):
     if me.get('has_main_web_app') is not True:
         raise SystemExit(
             'TG_SETUP_BLOCKED: у бота @' + TG_BOT + ' нет Main Mini App (has_main_web_app != true). '
-            'Без него кнопки t.me/' + TG_BOT + '?startapp=... не откроют читальню. '
-            'В @BotFather → Bot Settings → Configure Mini App включите Main Mini App на '
-            'https://sivition.github.io/max-literary-reading-room/ и повторите запуск. Сообщения не отправлялись.')
+            'Кнопки используют именное приложение t.me/' + TG_BOT + '/doyle (BotFather /newapp, '
+            'URL .../max-literary-reading-room/doyle/), но для t.me-ссылок требуется и основной Mini App бота. '
+            'Проверьте настройки в @BotFather и повторите запуск. Сообщения не отправлялись.')
     rights = tg_bot_rights()
     if not rights.get('can_edit_messages'):
         raise SystemExit(
@@ -425,6 +428,24 @@ def setup_tg(catalog):
     raise SystemExit('Telegram pin verification failed: pinned message does not match the expected text/buttons')
 
 
+def relink_tg(catalog, specs):
+    """Replace reply markup of existing channel posts with current t.me named-app buttons.
+
+    specs: iterable of (telegram_message_id, queue_post_index). The post index resolves
+    the work exactly like publication, so the button payload matches the post content.
+    """
+    check_channels('tg')
+    posts = load_posts()
+    titles = load_map()
+    for mid, idx in specs:
+        if not (0 <= idx < len(posts)):
+            raise SystemExit(f'relink: post index out of range: {idx}')
+        wid = resolve(posts, titles, idx)
+        work = catalog[wid]
+        tg('editMessageReplyMarkup', chat_id=TG_CHAT, message_id=mid, reply_markup=tg_markup(work))
+        print('TG relinked message', mid, '-> post', idx, 'work', wid)
+
+
 def dry_run():
     """Offline validation used by reading-queues.yml: no tokens, no network."""
     catalog = load_catalog()
@@ -442,7 +463,7 @@ def dry_run():
             assert e and e['readable'] and (ROOT / 'docs/doyle' / e['textPath']).is_file(), (wid, e)
         tgm = tg_markup(w)
         assert tgm['inline_keyboard'][0][0]['url'] == tg_app_url(f"doyle_book_{wid}"), (i, tgm)
-        assert tgm['inline_keyboard'][0][0]['url'].startswith('https://t.me/' + TG_BOT + '?startapp=doyle_book_')
+        assert tgm['inline_keyboard'][0][0]['url'].startswith('https://t.me/' + TG_BOT + '/doyle?startapp=doyle_book_')
         mb = max_buttons(w)
         assert mb and mb[0]['payload']['buttons'][0][0]['payload'] == f"doyle_book_{wid}"
         resolved.append(wid)
@@ -450,7 +471,8 @@ def dry_run():
         assert wid in catalog, (t, wid)
     w = pin_work(catalog)
     assert w['id'] in catalog and w['available']
-    assert tg_app_url('doyle') == 'https://t.me/chehovreadingroombot?startapp=doyle'
+    assert tg_app_url('doyle') == 'https://t.me/chehovreadingroombot/doyle?startapp=doyle'
+    assert tg_app_url(f"doyle_book_10") == 'https://t.me/chehovreadingroombot/doyle?startapp=doyle_book_10'
     _, pin_payload, expected = max_pin_payload(catalog)
     assert button_payloads({'body': {'attachments': pin_payload['attachments']}}) == expected
     assert work_url(w).startswith(BASE + '?book=1')
@@ -517,6 +539,17 @@ if __name__ == '__main__':
             wid = resolve(posts, load_map(), i)
             print(f'Manual publish: post {i} -> work {wid} on {platform}')
             publish(platform, body, catalog[wid])
+        elif mode == 'relink-tg':
+            # Update buttons on already-published TG posts after a link-format change.
+            # ids format: "<tg message id>:<queue post index>,..." e.g. "7:0".
+            if platform != 'tg':
+                print('relink-tg is a Telegram-only action; skipping on', platform)
+                sys.exit(0)
+            specs = []
+            for mid, idx in re.findall(r'(\d+)\s*:\s*(\d+)', env.get('TG_DELETE_IDS', '')):
+                specs.append((int(mid), int(idx)))
+            assert specs, 'Set workflow input ids as tgMessageId:queueIndex pairs, e.g. 7:0'
+            relink_tg(catalog, specs)
         else:
             raise SystemExit('Unknown MODE: ' + str(mode))
     else:

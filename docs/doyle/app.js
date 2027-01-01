@@ -218,7 +218,8 @@ function changeRoute(params){
 }
 
 /* ---------- Telegram mini app hint (legacy / browser links) ---------- */
-const TG_APP_BASE='https://t.me/ChehovReadingRoomBot?startapp=';
+// Named Direct Link Mini App "doyle" (BotFather /newapp), URL = .../doyle/.
+const TG_APP_BASE='https://t.me/ChehovReadingRoomBot/doyle?startapp=';
 function inMiniApp(){
   const all=location.search+'&'+location.hash;
   if(/(?:^|[?&#])(?:tgWebAppData|tgWebAppStartParam|tgWebAppVersion|tgWebAppPlatform|WebAppData|WebAppStartParam|start_param)=/.test(all))return true;
