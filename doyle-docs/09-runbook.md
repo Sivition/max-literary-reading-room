@@ -116,6 +116,18 @@ python editorial\doyle_approve.py --revoke 838053
   и подскажет, что включить владельцу в канале → Администраторы → бот.
 - Удалить конкретные TG-сообщения (например, дубликат id 6 — уже удалён 01.01.2027):
   `python work\dispatch.py cleanup-tg tg 6`.
+- Перепрошить кнопки уже опубликованных TG-постов после смены формата ссылок (без изменения
+  текста): режим `relink-tg`, в `ids` — пары `<tg message_id>:<индекс поста очереди>`,
+  например `python work\dispatch.py relink-tg tg "7:0"` (пост 7 = пост 0 очереди, книга 10).
+  Несколько пар через запятую. Индекс нужен, чтобы восстановить правильный `doyle_book_<workId>`.
+- **Формат TG-ссылок Дойла (с 01.01.2027 вечером):**
+  `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle_book_<workId>` — это именное
+  Mini App `doyle` (BotFather `/newapp`, URL `.../doyle/`). Старый формат
+  `t.me/ChehovReadingRoomBot?startapp=...` открывает **чеховский** Main Mini App и для Дойла
+  не используется. Если приложение `doyle` когда-нибудь пропадёт — восстановить через
+  @BotFather → `/newapp` (или `/editapp`): title «Читальня Дойла», URL
+  `https://sivition.github.io/max-literary-reading-room/doyle/`, short name `doyle`,
+  фото 640×360 (`work/doyle_app_640x360.jpg`); демо-GIF можно пропустить (`/empty`).
 - Если setup создаёт новый пин повторно — проверьте `is_ours()` и формат старого сообщения;
   логи `check` печатают права бота, закреп и последние обновления `getUpdates`.
 - Проверить содержимое канала глазами без токенов: копия профиля Firefox владельца

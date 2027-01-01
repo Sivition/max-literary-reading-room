@@ -232,6 +232,45 @@
 - Вечерний cron `0 16 * * *` за 01.01.2027 к 21:00 МСК ещё не пришёл; наблюдатель
   `work/wait_sched_evening.log` продолжает ждать до 02.01 07:00 UTC.
 
+## Этап 11. 01.01.2027, вечер: найдена настоящая причина «открывается не как Кристи» — именное Mini App
+
+- После восстановления сети Telegram (`api/web/t.me` снова отвечают) сделали полный E2E
+  в Telegram Web K по кнопке пина. **Неожиданный результат:** диалог запуска вёл в
+  **чеховскую** читальню — iframe
+  `https://chekhov-reading-room.melodicmandrill16.chatgpt.site/?tgWebAppStartParam=doyle`,
+  которая игнорирует параметр `doyle` и показывает Чехова («Прочитано 0 из 620»).
+  То есть Main Mini App бота `@ChehovReadingRoomBot` — чеховский хостинг v6, а не Pages-корень
+  этого репозитория; более ранняя правка корневого роутера `docs/index.html` для боевого
+  TG-трафика не работала (она нужна только для прямых браузерных ссылок).
+- Решение по образцу Wells/Christie (отдельное приложение на бота/читальню), но без нового
+  бота: создать **именное Direct Link Mini App** для того же бота —
+  `t.me/ChehovReadingRoomBot/doyle`.
+- Автоматизация через Web K (копия профиля Firefox владельца, Selenium):
+  - текстовые шаги BotFather (`/newapp` → бот → title → description) заработали через
+    `document.execCommand('insertText')` — обычный `send_keys` терял пробелы в contenteditable;
+  - загрузка фото через скрытые `input[type=file]` не сработала ни `send_keys`, ни
+    `DataTransfer` (Web K не реагировал); победил **буфер обмена**: PowerShell
+    `Clipboard.SetImage(640×360 jpg)` + в headful Firefox Ctrl+V в композер → медиа-редактор
+    → кнопка «Отправить» (`work/bf_paste_photo.py`);
+  - демо-GIF пропущен командой `/empty`; отправлены URL
+    `https://sivition.github.io/max-literary-reading-room/doyle/` и short name `doyle`.
+    BotFather: «Your web app link is t.me/ChehovReadingRoomBot/doyle».
+- Код (`0b7f7dd`): `tg_app_url()` теперь строит
+  `https://t.me/<bot>/doyle?startapp=<payload>`; обновлены ассерты dry-run,
+  `work/test_schedule.py`, `work/test_tg_banner.py` (5 URL), `app.js`
+  (`TG_APP_BASE`, версия `?v=6`), добавлен режим `relink-tg`
+  (`ids=<tgMessageId>:<queueIndex>,...`, `editMessageReplyMarkup`) и пункт workflow.
+- Живые действия через Actions: `setup tg` `53195279288` — пин 4 переведён на два новых
+  URL и верифицирован; `relink-tg tg "7:0"` `53195624996` — кнопка поста 7 перепрошита
+  на `.../doyle?startapp=doyle_book_10`.
+- **Финальный E2E** (`work/e2e_channel_button.py`, скриншот `work/e2e_post7_1.png`):
+  кнопка поста 7 в канале → ЗАПУСТИТЬ → iframe с
+  `tgWebAppStartParam=doyle_book_10` → ридер открывает `?book=10&edition=w02`
+  («Голубой карбункул», 196 блоков, перевод Латернер); заголовок окна Telegram —
+  «Читальня Дойла». Баннерные тесты `test_tg_banner.py` с новыми URL — все PASS.
+- Вечерний cron `0 16 * * *` к 23:45 МСК ещё не пришёл; наблюдатель
+  `work/wait_sched_evening.log` продолжает ждать до 02.01 07:00 UTC.
+
 ## Полезные приёмы этой сессии (для повторения)
 
 - PowerShell 5: не использовать heredoc в `python -`; писать скрипт в `work/*.py` и запускать файл.

@@ -173,12 +173,14 @@ $env:DRY_RUN='1'; python editorial/doyle.py
 - MAX: закреп обновлён (сообщение `mid.ffffb476…cab758d10a2`, кнопки `doyle` и `doyle_book_1`),
   верифицировано через API; у бота права `write` + `pin_message` без редактирования.
 - Telegram: 01.01.2027 ~15:30 МСК владелец выдал боту права «Изменение сообщений» и «Удаление
-  сообщений». `setup tg` (`53138729585`) отредактировал существующий пин `message_id=4` на
-  `PIN_TEXT` с кнопками `t.me/chehovreadingroombot?startapp=doyle` и `?startapp=doyle_book_1`;
-  `cleanup-tg tg 6` (`53138966729`) удалил дубликат-кандидат `message_id=6`; контрольный
-  `check tg` (`53138822405`) подтвердил пин 4 с t.me-кнопками. В Telegram Web K клик по
-  кнопке пина открывает диалог запуска веб-приложения «Читальня Чехова». Подробности — в
-  `doyle-docs/STATUS.md` и `STATE_DOYLE.md`.
+  сообщений»; пин `message_id=4` и дубликат `6` приведены в порядок. Вечером 01.01 создано
+  **именное Mini App «Читальня Дойла»** (`@BotFather /newapp`, short name `doyle`,
+  URL `.../doyle/`), потому что Main Mini App бота — это чеховский хостинг и он игнорировал
+  `doyle_*`-параметр. Актуальные кнопки:
+  `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle_book_<id>`; `setup tg`
+  (`53195279288`) обновил пин 4, `relink-tg "7:0"` (`53195624996`) — пост 7. E2E в Telegram
+  Web K подтвердил: кнопка поста 7 открывает внутри Telegram «Голубой карбункул»
+  (`?book=10&edition=w02`). Подробности — в `doyle-docs/STATUS.md` и `STATE_DOYLE.md`.
 - Расписание: 01.01.2027 cron `0 7 * * *` сработал с задержкой 8 ч 26 мин (15:26 UTC, 18:26 МСК,
   schedule-run `53158605949`, head `68dccde`, success) и опубликовал пост 0 «Голубой карбункул»:
   TG `message_id=7` (кнопка `t.me/chehovreadingroombot?startapp=doyle_book_10`), MAX

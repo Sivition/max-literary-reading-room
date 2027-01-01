@@ -21,20 +21,29 @@
 - Dry-run (`DRY_RUN=1` или любой не-`schedule`/не-dispatch запуск) проверяет все 362 поста:
   каждый резолвится в существующую работу, для доступных работ файл текста существует,
   URL и кнопки обеих платформ строятся, пин-пейлоад валиден.
-- Последний dry-run: **362 → 61 работа; 28 доступны сейчас, 33 закрыты** (после одобрения vault
-  число доступных вырастет; кнопки автоматически станут «Читать», т.к. `work_url()` выбирает
-  первое `readable`-издание).
+- Последний dry-run: **362 → 61 работа; все 61 доступны** после одобрения 62 FB2-изданий
+  (вечер 01.01.2027); кнопки всегда «Читать», т.к. `work_url()`/`tg_markup()` выбирают
+  первое `readable`-издание.
 
 ## Кнопки и ссылки
 
 - **Telegram (канал):** inline URL-кнопка `Читать` / `В каталоге` →
-  `https://t.me/ChehovReadingRoomBot?startapp=doyle_book_<id>` — открывает **Main Mini App**
-  бота (`has_main_web_app=true`), то есть читальня открывается внутри Telegram, а не на
-  github.io в браузере. В каналах Telegram `web_app`-кнопки недоступны, поэтому используется
-  URL на direct-link мини-приложения (`?startapp=`), как в `telegram_daily.py` (Чехов/Уэллс)
-  и `sync_publish.py`. Корневой `docs/index.html` по `tgWebAppStartParam`/`tgWebAppData.start_param`
-  уводит на `/doyle/?book=<id>`; старый пин отредактирован 01.01.2027 после выдачи боту
-  прав «Изменение сообщений» и «Удаление сообщений» (см. STATUS).
+  `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle_book_<id>` — открывает
+  **именное Direct Link Mini App «Читальня Дойла»** (short name `doyle`, создано через
+  @BotFather `/newapp` 01.01.2027; его URL —
+  `https://sivition.github.io/max-literary-reading-room/doyle/`), то есть читальня
+  открывается внутри Telegram, а не на github.io в браузере.
+  - **Почему не `t.me/<bot>?startapp=` без `/doyle`:** Main Mini App бота
+    `@ChehovReadingRoomBot` — это **читальня Чехова** на
+    `https://chekhov-reading-room.melodicmandrill16.chatgpt.site/`; она не знает параметр
+    `doyle_*` и показывает Чехова (подтверждено E2E в Web K до исправления). Поэтому для
+    Дойла создано отдельное именное приложение; `tg_app_url()` в `editorial/doyle.py`
+    возвращает префикс `https://t.me/<bot>/doyle?startapp=`.
+  - В каналах Telegram inline-`web_app` кнопки недоступны (только приватные чаты), поэтому
+    используются URL-кнопки на direct-link мини-приложения.
+  - Приложение само читает `tgWebAppStartParam`/`start_param` и открывает `?book=<id>`
+    (см. `startParamKey()`/`route()` в `docs/doyle/app.js`); корневой `docs/index.html`
+    остаётся роутером для прямых браузерных ссылок и старых URL.
 - **MAX (канал):** `open_app`-кнопка (`web_app: se1000000160_bot`) с payload
   `doyle_book_<workId>` (пост) или `doyle` + `doyle_book_1` (пин). Корневой `docs/index.html`
   превращает payload в переход на `/doyle/`.
@@ -134,25 +143,35 @@ Mini App («Открыть читальню» → `https://t.me/ChehovReadingRoo
   `status=administrator`, `can_post_messages=true`, **`can_edit_messages=true`**,
   **`can_delete_messages=true`**, `can_pin_messages=null` (в каналах закрепление доступно с
   правом редактирования), `can_change_info=false`, `can_promote_members=false`.
-- Сообщения (после `setup tg` `53138729585` и `cleanup-tg tg 6` `53138966729`):
-  - **id 4** — закреплённое сообщение, отредактировано на месте: текст `PIN_TEXT`, кнопки
-    «Открыть читальню» → `https://t.me/chehovreadingroombot?startapp=doyle` и
-    «Читать «Этюд в багровых тонах»» → `https://t.me/chehovreadingroombot?startapp=doyle_book_1`
-    (проверка `53138822405`: `TG pinned: message_id 4`, `urls` — эти две ссылки);
-  - **id 6** — дубликат-кандидат (тот же текст и кнопки, отправлен неудачным прогоном
-    `52982289718` 31.12) — **удалён** `deleteMessage`;
-  - вступительный пост владельца от 31.12 12:01 («Утром на Бейкер-стрит нашли шляпу и гуся…»)
-    и служебное сообщение о закреплении остаются в ленте;
-  - **id 7** — первый плановый пост (01.01.2027, 15:26 UTC, schedule-run `53158605949`, пост 0
-    очереди): `Telegram sent 7 work 10`, текст «📖 «Голубой карбункул» / Что можно узнать
-    о незнакомце по его старой шляпе?», inline-кнопка «Читать» →
-    `https://t.me/chehovreadingroombot?startapp=doyle_book_10` (через `tg_markup()` +
-    проверку `has_main_web_app=true`). Содержимое поста через Bot API не читается (истории
-    канала у бота нет) — подтверждено логом отправки и кодом; визуальная проверка в Web K
-    отложена (локально `web.telegram.org`/`api.telegram.org` сейчас недоступны).
-- В Telegram Web K (копия профиля Firefox) у кнопок пина в DOM `href` = t.me-ссылки
-  (`a.reply-markup-button`); клик по «Открыть читальню» показывает диалог запуска
-  веб-приложения «Читальня Чехова» (ОТМЕНА / ЗАПУСТИТЬ) — startapp распознан.
+- Именное Mini App создано 01.01.2027 ~22:28 МСК через @BotFather (`/newapp`, бот
+  `@ChehovReadingRoomBot`): title «Читальня Дойла», description, фото 640×360
+  (`work/doyle_app_640x360.jpg`), демо-GIF пропущен (`/empty`), short name **`doyle`**,
+  URL `https://sivition.github.io/max-literary-reading-room/doyle/`. Ссылка приложения:
+  `https://t.me/ChehovReadingRoomBot/doyle`.
+- Сообщения (актуальное состояние после `setup tg` `53195279288` и `relink-tg` `53195624996`
+  от 01.01.2027 20:30 UTC; до этого — `setup` `53138729585`, `cleanup-tg` `53138966729`):
+  - **id 4** — закреплённое сообщение, текст `PIN_TEXT`, кнопки
+    «Открыть читальню» → `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle` и
+    «Читать «Этюд в багровых тонах»» →
+    `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle_book_1`
+    (верификация `Telegram pinned message verified: 4`);
+  - **id 6** — дубликат-кандидат — **удалён**;
+  - вступительный пост владельца от 31.12 12:01 и служебное сообщение о закреплении — в ленте;
+  - **id 7** — первый плановый пост (15:26 UTC, schedule-run `53158605949`, пост 0):
+    `Telegram sent 7 work 10`; кнопка «Читать» перепрошита `editMessageReplyMarkup`
+    (режим `relink-tg`, пара `7:0`) на
+    `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle_book_10`.
+- **E2E-проверка в Telegram Web K (01.01.2027 ~20:35 UTC, скрипт
+  `work/e2e_channel_button.py`, скриншот `work/e2e_post7_1.png`):** в DOM канала все три
+  кнопки (`a.reply-markup-button`) имеют href нового формата; клик по «Читать» поста 7 →
+  диалог запуска → «ЗАПУСТИТЬ» → видимый iframe
+  `.../doyle/?tgWebAppStartParam=doyle_book_10#tgWebAppData=...&start_param=doyle_book_10`;
+  внутри ридер открывает `?book=10&edition=w02` — «Голубой карбункул», 196 блоков,
+  перевод Латернер; заголовок окна Telegram — «Читальня Дойла».
+- Ранее (до создания именного приложения) клик по `?startapp=doyle` открывал **Чехова**
+  (`chekhov-reading-room.melodicmandrill16.chatgpt.site`) — это и была скрытая причина
+  жалобы «открывается не как читальня Кристи»; Main Mini App бота остаётся чеховским,
+  поэтому именное приложение Дойла — штатное решение.
 
 ## Общие модули
 
