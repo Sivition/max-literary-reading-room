@@ -58,7 +58,7 @@
 - [`doyle-docs/01-architecture.md`](doyle-docs/01-architecture.md) — архитектура и карта файлов;
 - [`doyle-docs/02-data-pipeline.md`](doyle-docs/02-data-pipeline.md) — архивы → каталог → сайт, Викитека;
 - [`doyle-docs/03-vault-and-rights.md`](doyle-docs/03-vault-and-rights.md) — шифрованное хранилище и одобрение;
-- [`doyle-docs/04-reader-frontend.md`](doyle-docs/04-reader-frontend.md) — фронтенд и план выравнивания с Честовым/Кристи;
+- [`doyle-docs/04-reader-frontend.md`](doyle-docs/04-reader-frontend.md) — фронтенд, start-параметры Telegram/MAX и план выравнивания с Чеховым/Кристи;
 - [`doyle-docs/05-editorial-channels.md`](doyle-docs/05-editorial-channels.md) — 362 поста, MAX/TG, закрепы;
 - [`doyle-docs/06-workflows-secrets.md`](doyle-docs/06-workflows-secrets.md) — Actions и секреты;
 - [`doyle-docs/07-testing.md`](doyle-docs/07-testing.md) — тесты и проверки;

@@ -26,6 +26,14 @@
   - история (до 40), «Продолжить чтение», случайная книга (предпочитает непрочитанные);
   - панель «Дочитали? Отметить прочитанным» после 96%;
   - кнопка «← Каталог» в липкой панели ридера (не нужно проматывать наверх);
+  - **титульный разворот книги как у Чехова** (`header.titlepage`): надзаголовок «РАЗДЕЛ · ГОД»
+    золотом, крупный серифный заголовок, курсивный автор, строка переводчика, разделитель
+    с ромбом; ведущие блоки `h`/`author` исходника заменяются нулевыми якорями `i.blk-anchor`,
+    чтобы не дублировать заголовок и сохранить переходы TOC;
+  - **компактная липкая панель в один ряд** (`#reader-controls .tb-row`): «← Каталог»,
+    «Оглавление», «Издания», ↕−/↕+, А−/А+, ↑; под ней тонкая (3 px) полоса прогресса
+    с процентом и оставшимся временем; на узком экране ряд горизонтально прокручивается;
+  - крупные кнопки «Читать» в карточке издания и «Отметить прочитанным» (`min-height: 48px`);
   - интеграция с MAX WebApp (`window.WebApp`) и Telegram WebApp (SDK подгружается лениво
     только в Telegram-UA через Proxy-позднее связывание, чтобы telegram.org не тормозил загрузку);
   - BackButton мини-приложений;
@@ -60,10 +68,44 @@
    изданий можно добавить скачивание разрешённых файлов.
 5. **Открытие из каналов.** У Чехова/Кристи отлажены их боты и закрепы; у Дойла MAX-закреп
    обновлён на новый роутинг, а Telegram-закреп остаётся старым из-за отсутствия прав у бота
-   (см. [STATUS.md](STATUS.md)). Старый TG-пин ведёт на `doyle/index.html?v=1#b2` — этот маршрут
-   поддерживается и открывает новую читальню, но у пользователя мог закэшироваться старый HTML/WebView.
+   (см. [STATUS.md](STATUS.md)). С 01.01.2027 кнопки новых TG-постов и пина ведут не на
+   `github.io`, а на `https://t.me/ChehovReadingRoomBot?startapp=doyle[_book_<id>]` — открывается
+   Main Mini App бота, корневой маршрутизатор уводит в `/doyle/` (см. раздел ниже).
+   Старый TG-пин ведёт на `doyle/index.html?v=1#b2` — этот маршрут поддерживается и открывает
+   новую читальню, но пока закреп не отредактирован (нужны права), при клике по старому пину
+   открывается GitHub Pages в браузере, а не Mini App.
 
-## План выравнивания с Честовым/Кристи (следующая итерация)
+## Открытие из Telegram и MAX (start-параметры)
+
+Цепочка для Telegram (аналогично Чехову/Кристи, `telegram_daily.py`, `sync_publish.py`):
+
+1. Кнопка в канале: `https://t.me/ChehovReadingRoomBot?startapp=doyle_book_<workId>`
+   (пост) или `?startapp=doyle` (каталог/«Открыть читальню»), `?startapp=doyle_book_1` (пин).
+2. Telegram открывает Main Mini App бота (@ChehovReadingRoomBot) — корень
+   `https://sivition.github.io/max-literary-reading-room/` — с launch-hash
+   `#tgWebAppData=...&tgWebAppStartParam=doyle_book_<id>`.
+3. Inline-скрипт `#wells-route` в `docs/index.html` читает ключ из `WebAppStartParam`,
+   `tgWebAppStartParam` (query/hash), `start_param` внутри `WebAppData`/`tgWebAppData` и
+   `startapp`; для `^doyle(?:_book_(\d+))?$` делает `location.replace` на
+   `doyle/?book=<id>` (hash сохраняется). Для MAX остаётся `WebAppStartParam`/`WebAppData`.
+4. `docs/doyle/app.js` дополнительно сам разбирает `startapp` / `tgWebAppStartParam` /
+   `tgWebAppData.start_param` / `Telegram.WebApp.initDataUnsafe.start_param` (fallback, если
+   читалка открыта напрямую) и сохраняет Telegram-launch-hash при `changeRoute()` /
+   `history.pushState`, чтобы лениво подключаемый `telegram-web-app.js` успел его прочитать.
+5. MAX: кнопка `open_app` с payload `doyle_book_<id>`/`doyle` — штатный механизм MAX,
+   корневой `index.html` (он же MAX WebApp) уводит на `/doyle/`.
+
+Проверка: `work/test_startapp.py` (локально) и `work/test_live_startapp.py` (Pages) —
+6 сценариев Telegram/MAX/старых ссылок. Оба зелёные.
+
+## План выравнивания с Чеховым и Кристи
+
+**Статус на 01.01.2027:** первый шаг варианта B уже в проде — книжный титульный разворот,
+компактная липкая панель с тонким прогрессом, крупные кнопки «Читать»/«Отметить прочитанным»,
+плюс Telegram-кнопки через Mini App. Осталось (вариант A, полный): подключить общий
+`shared/reader-ui.js`/`reader-boot.js`/`reader-ui.css` и перестроить `index.html`/`app.js`
+по шаблону Кристи, чтобы статистика/отметки/прогресс жили в общем `ReaderUI`; тесты и
+скриншоты — после перестройки.
 
 Цель: тот же визуальный язык и поведение, что у `agatha-christie-reader`, но с данными Дойла
 (411 работ, несколько изданий, блоки вместо plain-text/FB2 в браузере).

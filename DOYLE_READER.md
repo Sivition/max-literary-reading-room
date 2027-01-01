@@ -70,11 +70,14 @@ python work/build_site.py        # docs/doyle/data/catalog.json + data/wiki/
 счётчик прогресса, карточки с бейджами доступности, рекомендации похожих работ,
 случайная книга, продолжение с последнего места.
 
-Ридер: ленивая загрузка только выбранного издания, оглавление (из заголовков FB2/Викитеки
-или из FB2-TOC), выбор издания/перевода, размер шрифта 15–28 px, межстрочный интервал
-1.4–2.2, три темы, процент и примерное оставшееся время (~1200 знаков/мин),
-восстановление позиции после перезагрузки, отметка «прочитано», блоки `h/p/li/poem/cite/epi/author/sub/table`
-(двуязычные таблицы FB2 превращаются в адаптивные карточки).
+Ридер: книжный титульный разворот (надзаголовок «раздел · год», крупный серифный заголовок,
+автор, переводчик, разделитель) и компактная липкая панель в один ряд с тонкой полосой
+прогресса, как у Чехова; ленивая загрузка только выбранного издания, оглавление (из заголовков
+FB2/Викитеки или из FB2-TOC), выбор издания/перевода, размер шрифта 15–28 px, межстрочный
+интервал 1.4–2.2, три темы, процент и примерное оставшееся время (~1200 знаков/мин),
+восстановление позиции после перезагрузки, отметка «прочитано», блоки
+`h/p/li/poem/cite/epi/author/sub/table` (двуязычные таблицы FB2 превращаются в адаптивные
+карточки).
 
 Хранение: всё персональное — в `localStorage` с префиксом `doyle-reader-v1:`
 (избранное, история, позиции `pos:<editionId>`, настройки). Кнопок скачивания нет;
@@ -87,7 +90,10 @@ python work/build_site.py        # docs/doyle/data/catalog.json + data/wiki/
 - `doyle/?book=<workId>&edition=<editionId>` — сразу чтение;
 - `doyle/#b<wikiIndex>` — старые ссылки Викитеки (редирект на новое издание);
 - корневой `index.html?startapp=doyle_book_<id>` и `...?startapp=doyle` —
-  маршрутизатор в `docs/index.html` (MAX/Telegram WebApp start_param).
+  маршрутизатор в `docs/index.html` (MAX/Telegram WebApp start_param);
+- Telegram Mini App: `index.html?tgWebAppStartParam=doyle_book_<id>` / launch-hash
+  `#tgWebAppData=...&tgWebAppStartParam=...` → `/doyle/?book=<id>`; `doyle/app.js` также
+  понимает `startapp`/`tgWebAppStartParam`/`start_param` при прямом открытии.
 
 ## Vault и публикация изданий
 
@@ -99,11 +105,14 @@ python work/build_site.py        # docs/doyle/data/catalog.json + data/wiki/
 ## Публикации и каналы
 
 - Telegram: канал `@...` id `-1005772785233`, бот `@chehovreadingroombot`
-  (секрет `TG_CHEKHOV_BOT_TOKEN`), сообщения с inline URL-кнопкой «Читать»/«В каталоге».
+  (секрет `TG_CHEKHOV_BOT_TOKEN`), inline URL-кнопка «Читать»/«В каталоге» ведёт на
+  `https://t.me/ChehovReadingRoomBot?startapp=doyle_book_<id>` (пин: `?startapp=doyle` и
+  `?startapp=doyle_book_1`) — открывается Main Mini App бота, а не github.io в браузере.
 - MAX: канал id `-83052718548317`, бот `se1000000160_bot` (секрет `MAX_BOT_TOKEN`),
   кнопки `open_app` с payload `doyle_book_<workId>` / `doyle`.
 - Расписание: cron `0 7 * * *` (10:00 МСК) и `0 16 * * *` (19:00 МСК),
-  181 день × 2 слота = 362 поста с 1 января по 30 июня 2027.
+  181 день × 2 слота = 362 поста с 1 января по 30 июня 2027. Задержанный GitHub-cron
+  доставляет слот в тот же московский день (`now.hour >= 10` / `>= 19`, как в `telegram_daily.py`).
 - Каждый пост сопоставлен с работой через `editorial/doyle-map.json`; загадки без
   названия привязываются к следующему посту с названием. Для доступных работ кнопка
   ведёт сразу на текст, для закрытых — на карточку с пометкой «Готовится».
@@ -139,15 +148,19 @@ $env:DRY_RUN='1'; python editorial/doyle.py
 - CI: `reading-queues.yml` (362 поста, маппинг 61, vault 617, dry-run),
   `reader-checks.yml` (чеховский shell), `doyle.yml`.
 
-## Статус запуска (31.12.2026, 18:00 МСК)
+## Статус запуска (01.01.2027, 12:00 МСК)
 
 - Сайт задеплоен и прошёл боевой smoke-тест (`work/test_live.py`): каталог 64, поиск, чтение, TOC,
   темы, deep links, старый `wikisource.html`, корневой маршрут `?startapp=doyle_book_4`, мобильный вид.
+- 01.01.2027: титульный разворот и компактная панель ридера (как у Чехова), TG-кнопки через
+  Main Mini App (`t.me/ChehovReadingRoomBot?startapp=...`); `work/test_startapp.py` и
+  `work/test_live_startapp.py` — все PASS; `has_main_web_app=true` (прогон `53116034474`).
 - MAX: закреп обновлён (сообщение `mid.ffffb476…cab758d10a2`, кнопки `doyle` и `doyle_book_1`),
   верифицировано через API; у бота права `write` + `pin_message` без редактирования.
-- Telegram: закреп id 4 пока старый; бот имеет только post-право, без edit/delete/pin.
-  Требуется выдать права администратора вручную, затем dispatch `mode=setup, platform=tg`
-  и при необходимости `mode=cleanup-tg, ids=6`. Подробности и ID — в `STATE_DOYLE.md` в корне рабочей папки.
+- Telegram: закреп id 4 пока старый (прямые github.io-ссылки); бот имеет только post-право,
+  без edit/delete/pin. Требуется выдать права администратора вручную, затем dispatch
+  `mode=setup, platform=tg` и при необходимости `mode=cleanup-tg, ids=6`. Подробности и ID —
+  в `doyle-docs/STATUS.md` и `STATE_DOYLE.md` в корне рабочей папки.
 - Vault-секрет `DOYLE_VAULT_KEY` установлен; ни одного FB2-издания в публичном каталоге пока нет.
 
 ## Ограничения и следующие шаги

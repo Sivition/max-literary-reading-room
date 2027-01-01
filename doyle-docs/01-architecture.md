@@ -86,10 +86,14 @@
 | `/doyle/?book=<workId>&edition=<editionId>` | сразу открыть конкретное издание |
 | `/doyle/?section=<id>` | открыть раздел/избранное/историю/прочитанные/весь каталог |
 | `/doyle/#b<wikiIndex>` | легаси-ссылка старой читальни (редирект на `?book=…&edition=wNN`) |
-| `/?startapp=doyle` и `/?startapp=doyle_book_<id>` | маршрут корневого приложения (MAX/TG start_param) → `/doyle/` |
+| `/?startapp=doyle` / `?tgWebAppStartParam=doyle_book_<id>` | маршрут корневого приложения (MAX/Telegram start_param) → `/doyle/` |
 
 Поддерживаемые источники start-параметра в `docs/index.html`: `WebAppStartParam` (query/hash),
-`WebAppData.start_param`, `startapp`; формат `doyle` или `doyle_book_<id>` (зеркало `wells`).
+`tgWebAppStartParam` (query/hash, Telegram), `start_param` внутри `WebAppData` и `tgWebAppData`,
+`startapp`; формат `doyle` или `doyle_book_<id>` (зеркало `wells`). При редиректе hash
+сохраняется, чтобы Telegram SDK в читалке получил launch-данные. `doyle/app.js` дополнительно
+разбирает `startapp`/`tgWebAppStartParam`/`tgWebAppData.start_param`/`initDataUnsafe.start_param`
+сам (fallback при прямом открытии `/doyle/`).
 
 ## Локальное хранилище читателя
 

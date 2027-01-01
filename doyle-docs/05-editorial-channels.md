@@ -27,14 +27,22 @@
 
 ## Кнопки и ссылки
 
-- **Telegram (канал):** inline URL-кнопка
-  `Читать` / `В каталоге` → `https://sivition.github.io/max-literary-reading-room/doyle/?book=<id>[&edition=<eid>]`.
-  В каналах Telegram web_app-кнопки бота недоступны, поэтому используется URL.
+- **Telegram (канал):** inline URL-кнопка `Читать` / `В каталоге` →
+  `https://t.me/ChehovReadingRoomBot?startapp=doyle_book_<id>` — открывает **Main Mini App**
+  бота (`has_main_web_app=true`), то есть читальня открывается внутри Telegram, а не на
+  github.io в браузере. В каналах Telegram `web_app`-кнопки недоступны, поэтому используется
+  URL на direct-link мини-приложения (`?startapp=`), как в `telegram_daily.py` (Чехов/Уэллс)
+  и `sync_publish.py`. Корневой `docs/index.html` по `tgWebAppStartParam`/`tgWebAppData.start_param`
+  уводит на `/doyle/?book=<id>`; старые опубликованные посты и закреп с прямыми github.io-URL
+  остаются до выдачи боту права «Редактирование сообщений» (см. STATUS).
 - **MAX (канал):** `open_app`-кнопка (`web_app: se1000000160_bot`) с payload
   `doyle_book_<workId>` (пост) или `doyle` + `doyle_book_1` (пин). Корневой `docs/index.html`
   превращает payload в переход на `/doyle/`.
-- Для доступной работы кнопка ведёт сразу на читаемое издание (`work_url()` добавляет
-  `&edition=<id>` первого readable); для закрытой — на карточку, где видно «Готовится к публикации».
+- Для доступной работы MAX-кнопка ведёт в мини-приложение с `doyle_book_<id>` (там сразу
+  выбирается первое читаемое издание); TG-кнопка `doyle_book_<id>` после редиректа открывает
+  `/doyle/?book=<id>` с авточтением первого/последнего читаемого издания. Для закрытой работы
+  кнопка «В каталоге» открывает карточку с «Готовится к публикации». `work_url()` (с
+  `&edition=<eid>`) остаётся для прямых ссылок и OG/сайта.
 
 ## `editorial/doyle.py`: режимы
 
@@ -57,7 +65,12 @@
   Название канала сверяется, но не является блокером (владелец может переименовать канал):
   несовпадение только печатается.
 - TG: `sendMessage(..., protect_content=True, reply_markup=...)`; ошибки HTTP читаются из тела
-  ответа Telegram (описание права/причины).
+  ответа Telegram (описание права/причины). Перед отправкой проверяется `getMe().has_main_web_app`,
+  иначе публикация блокируется (ссылка `t.me/<bot>?startapp=...` не откроет читальню).
+- Расписание: GitHub `schedule` часто срабатывает с задержкой в несколько часов. Публикация
+  идёт, если слот ещё не пропущен по московскому времени: `slot 0` (cron `0 7 * * *`) —
+  `now.hour >= 10`, `slot 1` (cron `0 16 * * *`) — `now.hour >= 19` (та же логика, что в
+  `telegram_daily.py`); `GITHUB_RUN_ATTEMPT != 1` блокирует повторный запуск.
 - MAX: перед POST проверяются последние 20 сообщений на точный дубль текста; после отправки
   проверяются `button_payloads` (ожидается `doyle_book_<id>`).
 
@@ -79,10 +92,11 @@
 6. После действия — повторная проверка с задержками (MAX: 6 попыток × 2 c; TG: 5 × 2 c).
 
 Текст пина (`PIN_TEXT`) и кнопки одинаковы для обеих платформ; в TG это две URL-кнопки
-(«Открыть читальню» → `/doyle/`, «Читать «Этюд в багровых тонах»» → `?book=1`),
-в MAX — две `open_app`-кнопки.
+Mini App («Открыть читальню» → `https://t.me/ChehovReadingRoomBot?startapp=doyle`,
+«Читать «Этюд в багровых тонах»» → `?startapp=doyle_book_1`), в MAX — две `open_app`-кнопки.
+`setup_tg` отказывается что-либо отправлять без `can_edit_messages` и `has_main_web_app`.
 
-## Фактическое состояние каналов (31.12.2026, 15:30–15:35 UTC)
+## Фактическое состояние каналов (проверка 01.01.2027, 08:56 UTC, прогон `53116034474`)
 
 ### MAX
 
@@ -101,9 +115,10 @@
 ### Telegram
 
 - Канал и бот подтверждены: `-1005772785233`, `Книги Артура Конан Дойла`,
-  бот `@ChehovReadingRoomBot` (id 9045585910, он же бот Чехова).
-- Права: `status=administrator`, `can_post_messages=true`, **`can_edit_messages=false`**,
-  **`can_delete_messages=false`**, `can_pin_messages=null`, `can_change_info=false`.
+  бот `@ChehovReadingRoomBot` (id 9045585910, он же бот Чехова), `has_main_web_app=true`.
+- Права (без изменений на 01.01.2027): `status=administrator`, `can_post_messages=true`,
+  **`can_edit_messages=false`**, **`can_delete_messages=false`**, `can_pin_messages=null`,
+  `can_change_info=false`.
 - Сообщения:
   - **id 4** — старый пин (текст про 73 издания, URL `index.html?v=1#b2` и `?v=1`);
   - **id 5** — служебное `pinned_message`-сообщение (пустой текст; не дубликат);

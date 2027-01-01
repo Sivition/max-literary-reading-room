@@ -113,6 +113,33 @@
 - Следующая крупная работа — выравнивание фронтенда по шаблону Кристи/Чехова
   (план в [04-reader-frontend.md](04-reader-frontend.md#план-выравнивания-с-чеховым-и-кристи)).
 
+## Этап 8. 01.01.2027: Telegram Mini App и первый шаг UX-выравнивания
+
+- Пользователь прислал скриншот Telegram Web: старый пин и старые посты ведут на
+  `sivition.github.io/.../doyle/index.html?v=1#b2`, клик открывает браузер («через гитхаб»),
+  а не читальню как у Кристи. Диагностика: `editorial/doyle.py` строил TG-кнопки с прямым
+  URL на GitHub Pages; в эталонных каналах (`telegram_daily.py`, `sync_publish.py`) кнопка
+  ведёт на `https://t.me/<bot>?startapp=<route>` и открывает Main Mini App.
+- Исправлено: `tg_markup()` и `setup_tg()` используют `tg_app_url('doyle_book_<id>')` /
+  `tg_app_url('doyle')` → `https://t.me/ChehovReadingRoomBot?startapp=...`; `publish()` и
+  `setup_tg()` проверяют `getMe().has_main_web_app` (у бота `true`). Корневой inline-скрипт
+  `docs/index.html` научился читать `tgWebAppStartParam` и `start_param` из `tgWebAppData`;
+  `doyle/app.js` получил fallback-разбор start-параметров, `changeRoute()` больше не стирает
+  Telegram launch-hash, а лениво загруженный `telegram-web-app.js` по `onload` вызывает
+  `ready()/expand()`.
+- UX-шаг 1 (вариант B): титульный разворот книги (`.titlepage`: надзаголовок, крупный
+  серифный заголовок, автор, переводчик, разделитель с ромбом; ведущие `h`/`author` исходника
+  заменяются `i.blk-anchor`), компактная липкая панель в один ряд (`tb-row`) + тонкий прогресс,
+  крупные кнопки «Читать»/«Отметить прочитанным». Версии `styles.css?v=3`, `app.js?v=4`.
+- Расписание: окно публикации ослаблено до логики `telegram_daily.py` (`now.hour >= 10` для
+  слота 0, `>= 19` для слота 1), т.к. GitHub-cron в этом репозитории задерживается на часы
+  (прогон `53042444067` для `0 16 * * *` стартовал в 21:38 UTC и был пропущен старым окном).
+- Тесты: `work/test_startapp.py` и `work/test_live_startapp.py` (Telegram/MAX launch-параметры,
+  live на Pages), `work/test_reader.py` и `work/test_live.py` — все PASS. Проверочный
+  dispatch `check all` (`53116034474`): `has_main_web_app=true`, права TG без изменений
+  (`can_edit_messages=false`) — старый пин/посты по-прежнему ждут действия владельца.
+- Коммиты: `bf1fad7` (UX + TG Mini App), `1b7b6b5` (окно расписания), затем документация.
+
 ## Полезные приёмы этой сессии (для повторения)
 
 - PowerShell 5: не использовать heredoc в `python -`; писать скрипт в `work/*.py` и запускать файл.

@@ -13,9 +13,11 @@
 - **Doyle vault approval** содержит собственную валидацию каталога после одобрения.
 
 Последние прогоны на момент документации: `reading-queues` — **success** на `d8483aa`, `e3dff93`,
-`d39903b`; `reader-checks` — success; Pages — success. Первый `Doyle Telegram and MAX` (`52982289718`,
-push d8483aa) — **failure** по причине прав/верификации пинов; после исправлений ручные прогоны
-`check`/`setup` — success (MAX setup `52988698409`).
+`d39903b`, `bf1fad7`, `1b7b6b5`; `reader-checks` — success; Pages — success. Первый
+`Doyle Telegram and MAX` (`52982289718`, push d8483aa) — **failure** по причине прав/верификации
+пинов; после исправлений ручные прогоны `check`/`setup` — success (MAX setup `52988698409`).
+01.01.2027: `check all` (`53116034474`) подтвердил `has_main_web_app=true`, `can_edit_messages=false`;
+`work/test_startapp.py` и `work/test_live_startapp.py` — все PASS на `bf1fad7`.
 
 ## Локальные тесты (Playwright + Chromium)
 
@@ -41,7 +43,8 @@ python -m http.server 8765 --bind 127.0.0.1
 - поиск («баскервиль» → 1 карточка; мягкая морфология);
 - раздел «Шерлок Холмс» (66 карточек);
 - карточку «Собака Баскервилей»: 14 изданий, кнопки чтения, отсутствие «Скачать», 4 рекомендации;
-- чтение `w19`: 1547 блоков, URL `?book=29&edition=w19`, TOC (30 глав), переход по главе;
+- чтение `w19`: 1547 блоков, URL `?book=29&edition=w19`, титульный разворот
+  (`#book-text .tp-title`, автор, надзаголовок), TOC (30 глав), переход по главе;
 - прогресс/время, изменение шрифта (18→20 px) и интерлиньяжа, цикл тем `light→paper→dark→light`;
 - дочитывание до 100%, панель finish, отметку «прочитано»;
 - перезагрузку: восстановление позиции (скролл > 500), темы `paper`, размера шрифта;
@@ -60,6 +63,19 @@ python -m http.server 8765 --bind 127.0.0.1
 $env:PYTHONIOENCODING='utf-8'
 python work\test_reader.py            # итог: ERRORS: []
 ```
+
+### `work/test_startapp.py` и `work/test_live_startapp.py` — открытие из Telegram/MAX
+
+Проверяют launch-параметры Mini App (локально и на боевом Pages):
+
+- `index.html?tgWebAppStartParam=doyle_book_4` → `/doyle/?book=4&edition=w00`, открыт текст;
+- `index.html#tgWebAppData=...start_param%3Ddoyle_book_4&tgWebAppStartParam=...` (как в Telegram) → то же;
+- `index.html#tgWebAppData=...start_param%3Ddoyle_book_4&tgWebAppVersion=7.0` → то же;
+- `index.html?startapp=doyle` → `/doyle/` (каталог, без книги);
+- `index.html?WebAppStartParam=doyle_book_9` (MAX) → `/doyle/?book=9`;
+- прямой `/doyle/?tgWebAppStartParam=doyle_book_4#tgWebAppData=...` и `/doyle/?startapp=doyle_book_4`
+  (fallback внутри `doyle/app.js`);
+- отсутствие JS-ошибок (`pageerror`) в каждом сценарии.
 
 ### `work/test_approved_reader.py` — vault-издания в ридере
 
@@ -100,7 +116,9 @@ guard и сравнение `SiteTags` root `index.html` с `HEAD` — иден�
 
 - Открыть MAX-канал → закреп → обе кнопки (`Открыть читальню`, `Читать «Этюд…»`);
   посты начнутся с 01.01.2027 (до этого cron безопасно выходит по дате).
-- Открыть TG-канал после выдачи прав и обновления пина; проверить URL-кнопки в Telegram WebView.
+- Открыть TG-канал: кнопки новых постов (`t.me/ChehovReadingRoomBot?startapp=doyle_book_<id>`)
+  должны открывать Mini App внутри Telegram; после выдачи прав и `setup` — проверить старый
+  закреп (он тоже станет t.me-ссылками) и удалить дубликат `cleanup-tg ids=6`.
 - Проверить чтение на реальных iOS/Android (особенно `position:sticky` панели и восстановление скролла).
 
 ## Скриншоты-артефакты (локально в `work/`, не в git)
