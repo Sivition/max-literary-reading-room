@@ -99,6 +99,20 @@ python editorial\doyle_approve.py --revoke 838053
   (Selenium + geckodriver, headless). Не запускайте копию одновременно с активным
   использованием Web K — сессия может уйти в «Переподключение…».
 
+## Проверка плановой публикации
+
+- Список schedule-прогонов: `python work\sched_runs.py` (Дойл) или `python work\all_sched.py`
+  (все workflow с cron).
+- Логи конкретного прогона: `python work\wait_run.py <runId>` или `python work\run_logs.py <runId>` —
+  искать `MAX sent <mid> work N`, `Telegram sent <message_id> work N` или `MAX: already sent`.
+- Ожидание нового прогона (фоново): `python work\wait_sched_long.py 21:00` (UTC HH:MM) или
+  `python work\wait_sched_long.py 2027-01-02T07:00:00Z` (ISO).
+- Контроль состояния: `python work\dispatch.py check all` → `MAX last messages` (последний пост
+  с payload `doyle_book_<id>`) и `TG pinned` (пин с t.me-кнопками). Текст TG-поста через Bot API
+  не читается (истории канала у бота нет) — ориентир на строку `Telegram sent` в логе.
+- 01.01.2027: cron `0 7 * * *` → run `53158605949` (15:26 UTC, задержка 8 ч 26 мин):
+  `Telegram sent 7 work 10`, `MAX sent mid.ffffb476c8369aa301a2d1dc8d341d88 work 10`.
+
 ## Е. Отладка публикации
 
 - MAX: `MAX_*` ошибки вида `MAX POST /messages: HTTP 4xx` — проверить токен, права бота,

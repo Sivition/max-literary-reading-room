@@ -22,7 +22,14 @@
 `can_delete_messages=true`; `setup tg` `53138729585` — `Telegram: edited existing pin 4`,
 `Telegram pinned message verified: 4`; `cleanup-tg tg 6` `53138966729` — `TG deleted message 6`;
 контрольный `check tg` `53138822405` — пин 4 = `PIN_TEXT` с t.me-кнопками
-(`?startapp=doyle`, `?startapp=doyle_book_1`).
+(`?startapp=doyle`, `?startapp=doyle_book_1`). Затем:
+`publish tg` без индекса `53140718713` — ожидаемый отказ валидации (`publish: set workflow
+input ids…`, failure); `work/test_schedule.py` — 30 проверок PASS (включая `publish_index`);
+schedule `0 7 * * *` `53158605949` (01.01.2027 15:26 UTC, head `68dccde`, success) —
+`MAX sent mid.…d1dc8d341d88 work 10`, `Telegram sent 7 work 10`; контрольный `check all`
+`53158806020` (success) — в MAX последний пост «📖 «Голубой карбункул»…» с payload
+`doyle_book_10`, TG-пин `message_id=4` с t.me-кнопками. `work/test_live.py` и
+`work/test_live_startapp.py` — все PASS на `68dccde` (Pages `53140616943`).
 
 ## Локальные тесты (Playwright + Chromium)
 
@@ -144,9 +151,11 @@ guard и сравнение `SiteTags` root `index.html` с `HEAD` — иден�
 - Открыть TG-канал: кнопки новых постов (`t.me/ChehovReadingRoomBot?startapp=doyle_book_<id>`)
   должны открывать Mini App внутри Telegram. На 01.01.2027 права боту выданы, пин `id 4`
   отредактирован на t.me-кнопки, дубликат `id 6` удалён прогоном `cleanup-tg`; в Telegram Web K
-  кнопка пина открывает диалог запуска веб-приложения «Читальня Чехова». Осталось проверить
-  реальный запуск читалки внутри клиента (iOS/Android/Desktop) и первый плановый пост (cron
-  `0 7 * * *` 01.01.2027 к 16:00 МСК ещё не стартовал — GitHub задерживает).
+  кнопка пина открывает диалог запуска веб-приложения «Читальня Чехова». Первый плановый пост
+  опубликован schedule-прогоном `53158605949` в 15:26 UTC 01.01.2027: TG `message_id=7`
+  (кнопка `?startapp=doyle_book_10`), MAX `mid.…d1dc8d341d88` (`doyle_book_10`). Осталось
+  проверить реальный запуск читалки внутри клиента (iOS/Android/Desktop) и вечерний слот
+  01.01.2027 (пост 1, cron `0 16 * * *`).
 - Проверить чтение на реальных iOS/Android (особенно `position:sticky` панели и восстановление скролла).
 
 ## Скриншоты-артефакты (локально в `work/`, не в git)

@@ -177,6 +177,20 @@
   отправки поста, если cron пропущен: `python work\dispatch.py publish tg|max|all <индекс>`.
   Валидация — `publish_index()` в `doyle.py`, тесты — в `work/test_schedule.py`; MAX пропускает
   точный дубль текста, для TG дедупа нет (запускать, только если schedule-прогона не было).
+  Коммит `68dccde`; Pages `53140616943`, `Reading queues` `53140619123` — success;
+  `publish tg` с пустым индексом `53140718713` — ожидаемый отказ валидации.
+- **15:26 UTC (18:26 МСК) — пришёл schedule-run `53158605949`** (cron `0 7 * * *`, задержка
+  8 ч 26 мин, head `68dccde`, success): опубликован пост 0 «📖 «Голубой карбункул»» →
+  `MAX sent mid.ffffb476c8369aa301a2d1dc8d341d88 work 10` (payload `doyle_book_10`) и
+  `Telegram sent 7 work 10` (кнопка `t.me/chehovreadingroombot?startapp=doyle_book_10`).
+  Контрольный `check all` `53158806020` (success): в MAX последнее сообщение — новый пост
+  с payload `doyle_book_10`, TG-пин 4 с t.me-кнопками на месте. Первый плановый пост
+  подтверждён в обоих каналах. Ручной `publish` не понадобился.
+- Сделана резервная копия ключа vault вне рабочей папки:
+  `C:\Users\Siv\Documents\Codex\doyle-vault-backup\vault.key` (+ `README.txt`), SHA-256 совпадает.
+- Локально `web.telegram.org` и `api.telegram.org` перестали отвечать по сети (таймаут), поэтому
+  визуальную проверку TG-канала в Web K повторить не удалось; всё подтверждено через Bot API
+  из GitHub Actions. Вечерний слот 01.01.2027 (cron `0 16 * * *`, пост 1) ожидается позже.
 
 ## Полезные приёмы этой сессии (для повторения)
 

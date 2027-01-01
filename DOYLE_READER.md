@@ -154,7 +154,7 @@ $env:DRY_RUN='1'; python editorial/doyle.py
 - CI: `reading-queues.yml` (362 поста, маппинг 61, vault 617, dry-run),
   `reader-checks.yml` (чеховский shell), `doyle.yml`.
 
-## Статус запуска (01.01.2027, ~16:00 МСК)
+## Статус запуска (01.01.2027, ~19:00 МСК)
 
 - Сайт задеплоен и прошёл боевой smoke-тест (`work/test_live.py`): каталог 64, поиск, чтение, TOC,
   темы, deep links, старый `wikisource.html`, корневой маршрут `?startapp=doyle_book_4`, мобильный вид.
@@ -174,9 +174,14 @@ $env:DRY_RUN='1'; python editorial/doyle.py
   `check tg` (`53138822405`) подтвердил пин 4 с t.me-кнопками. В Telegram Web K клик по
   кнопке пина открывает диалог запуска веб-приложения «Читальня Чехова». Подробности — в
   `doyle-docs/STATUS.md` и `STATE_DOYLE.md`.
-- Расписание: 01.01.2027 cron `0 7 * * *` к 16:00 МСК не создал schedule-run (GitHub сильно
-  задерживает; вчерашний `0 16 * * *` стартовал в 21:38 UTC). Слот 0 (пост 0) ждёт публикации.
+- Расписание: 01.01.2027 cron `0 7 * * *` сработал с задержкой 8 ч 26 мин (15:26 UTC, 18:26 МСК,
+  schedule-run `53158605949`, head `68dccde`, success) и опубликовал пост 0 «Голубой карбункул»:
+  TG `message_id=7` (кнопка `t.me/chehovreadingroombot?startapp=doyle_book_10`), MAX
+  `mid.ffffb476c8369aa301a2d1dc8d341d88` (payload `doyle_book_10`). Контрольный `check all`
+  `53158806020` подтвердил MAX-пост и пин 4. Вечерний слот 01.01.2027 (cron `0 16 * * *`, пост 1)
+  ожидается позже; при пропуске cron есть ручной `publish` (см. выше).
 - Vault-секрет `DOYLE_VAULT_KEY` установлен; ни одного FB2-издания в публичном каталоге пока нет.
+  Резервная копия ключа: `C:\Users\Siv\Documents\Codex\doyle-vault-backup\vault.key` (вне git).
 
 ## Ограничения и следующие шаги
 
