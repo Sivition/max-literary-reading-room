@@ -138,7 +138,10 @@
   live на Pages), `work/test_reader.py` и `work/test_live.py` — все PASS. Проверочный
   dispatch `check all` (`53116034474`): `has_main_web_app=true`, права TG без изменений
   (`can_edit_messages=false`) — старый пин/посты по-прежнему ждут действия владельца.
-- Коммиты: `bf1fad7` (UX + TG Mini App), `1b7b6b5` (окно расписания), затем документация.
+- Коммиты: `bf1fad7` (UX + TG Mini App), `1b7b6b5` (окно расписания), `19add7e` (документация),
+  `c46eb35` (полоса-подсказка «Открыть в мини-приложении» для старых браузерных ссылок).
+  После `c46eb35`: `styles.css?v=4`, `app.js?v=5`; `work/test_tg_banner.py` — все PASS локально
+  и на Pages.
 
 ## Полезные приёмы этой сессии (для повторения)
 

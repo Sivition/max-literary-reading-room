@@ -77,6 +77,17 @@ python work\test_reader.py            # итог: ERRORS: []
   (fallback внутри `doyle/app.js`);
 - отсутствие JS-ошибок (`pageerror`) в каждом сценарии.
 
+### `work/test_tg_banner.py` — полоса «Открыть в мини-приложении» для старых ссылок
+
+Запуск локально: `python work/test_tg_banner.py`; по бою: `BASE=https://sivition.github.io/max-literary-reading-room python work/test_tg_banner.py`.
+Проверяет: на каноническом `/doyle/` полосы нет; старый пин-URL `doyle/index.html?v=1#b2`
+открывает книгу и показывает полосу с `?startapp=doyle_book_10`; × скрывает её и после
+перезагрузки она не возвращается; Telegram-браузер (UA `Telegram-Android`) показывает полосу
+в каталоге (`startapp=doyle`) и в книге (`startapp=doyle_book_4`), href обновляется при
+возврате в каталог; в Mini App (`#tgWebAppData=...`) полосы нет даже на `index.html`-пути;
+при `Referer: https://web.telegram.org/a/` полоса показывается в обычном браузере. Все PASS
+локально и на Pages (`c46eb35`).
+
 ### `work/test_approved_reader.py` — vault-издания в ридере
 
 Временно одобряет `work:2` и `435219`, проверяет:

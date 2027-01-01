@@ -155,6 +155,10 @@ $env:DRY_RUN='1'; python editorial/doyle.py
 - 01.01.2027: титульный разворот и компактная панель ридера (как у Чехова), TG-кнопки через
   Main Mini App (`t.me/ChehovReadingRoomBot?startapp=...`); `work/test_startapp.py` и
   `work/test_live_startapp.py` — все PASS; `has_main_web_app=true` (прогон `53116034474`).
+  Для старых браузерных ссылок (старый пин `index.html?v=1#b2`, браузер Telegram, переход
+  с `web.telegram.org`) показывается полоса «Открыть в мини-приложении» с актуальной
+  t.me-ссылкой; `work/test_tg_banner.py` — все PASS локально и на Pages (`c46eb35`,
+  `styles.css?v=4`, `app.js?v=5`).
 - MAX: закреп обновлён (сообщение `mid.ffffb476…cab758d10a2`, кнопки `doyle` и `doyle_book_1`),
   верифицировано через API; у бота права `write` + `pin_message` без редактирования.
 - Telegram: закреп id 4 пока старый (прямые github.io-ссылки); бот имеет только post-право,

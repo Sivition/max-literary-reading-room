@@ -94,9 +94,19 @@
    `history.pushState`, чтобы лениво подключаемый `telegram-web-app.js` успел его прочитать.
 5. MAX: кнопка `open_app` с payload `doyle_book_<id>`/`doyle` — штатный механизм MAX,
    корневой `index.html` (он же MAX WebApp) уводит на `/doyle/`.
+6. **Подсказка для старых ссылок и браузера Telegram.** Пока старый пин нельзя отредактировать,
+   при открытии читалки вне Mini App по старой ссылке `doyle/index.html?v=1#bN`, из встроенного
+   браузера Telegram (UA содержит `Telegram`) или по редиректу с `web.telegram.org`
+   (`document.referrer`) над контентом показывается полоса `#tg-open` «Открыть в мини-приложении»
+   с актуальной deep-link-ссылкой: `?startapp=doyle_book_<id>` в карточке/ридере и
+   `?startapp=doyle` в каталоге. Полоса скрывается по × (sessionStorage
+   `doyle-reader-v1:tg-banner-off`) и никогда не показывается внутри Mini App (проверяются
+   launch-параметры `tgWebApp*`/`WebApp*`/`startapp` и `initData` Telegram/MAX).
 
 Проверка: `work/test_startapp.py` (локально) и `work/test_live_startapp.py` (Pages) —
-6 сценариев Telegram/MAX/старых ссылок. Оба зелёные.
+сценарии Telegram/MAX/старых ссылок; `work/test_tg_banner.py` (локально и с `BASE=...` на Pages) —
+показ/скрытие полосы, deep-link в href, отсутствие полосы в Mini App. Все зелёные.
+Версии ассетов: `styles.css?v=4`, `app.js?v=5`.
 
 ## План выравнивания с Чеховым и Кристи
 
