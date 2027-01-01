@@ -155,6 +155,21 @@ Approve `838053`, `work:2`, идемпотентность, `--list`, revoke, п
 Оба прогона — **PASS** (у `test_batch2_live.py` один порог был смягчён для длинно-абзацного
 издания `28223`: критерий — длина отрендеренного текста > 12 000 символов).
 
+### E2E в Telegram Web K (реальный клик по кнопке канала)
+
+Когда сеть Telegram доступна, копия профиля Firefox владельца + Selenium позволяют
+проверить весь путь без телефона:
+
+- `work/verify_named_app.py [startParam]` — клик по ссылке именного приложения в BotFather,
+  «ЗАПУСТИТЬ», проверка iframe с `sivition.github.io` и контента ридера;
+- `work/e2e_channel_button.py doyle_book_10 e2e_post7` — открывает канал
+  `#-5772785233`, находит `a.reply-markup-button` с нужным href, кликает, проходит диалог
+  запуска и проверяет `tgWebAppStartParam` в iframe и открытую книгу (`#book-text`);
+- `work/bf_step.py send|click|dump` и `work/bf_paste_photo.py` — шаги BotFather
+  (создание именного Mini App; загрузка фото через буфер обмена).
+Последний прогон 01.01.2027 ~20:35 UTC: кнопка поста 7 → «Голубой карбункул» внутри
+Telegram, скриншот `work/e2e_post7_1.png`.
+
 ### Прочие проверки
 
 ```powershell
