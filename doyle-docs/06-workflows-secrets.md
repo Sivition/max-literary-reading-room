@@ -21,8 +21,11 @@
 
 - `MAX_BOT_TOKEN` — токен MAX-бота `se1000000160_bot` (используется и для Чехова/Уэллса/Дойла);
 - `TG_CHEKHOV_BOT_TOKEN` — токен `@ChehovReadingRoomBot` (используется для TG-каналов Чехова и Дойла);
-- `DOYLE_VAULT_KEY` — base64 32 байта, ключ vault; добавлен скриптом `work/set_vault_secret.py`
-  через `PUT /repos/.../actions/secrets/DOYLE_VAULT_KEY` с sealed-box (`pynacl` + публичный ключ Actions).
+- `DOYLE_VAULT_KEY` — base64-строка из 44 символов (32 байта после декодирования), ключ vault;
+  добавлен скриптом `work/set_vault_secret.py` через
+  `PUT /repos/.../actions/secrets/DOYLE_VAULT_KEY` с sealed-box (`pynacl` + публичный ключ Actions).
+  **Секрет должен быть текстом base64, а не сырыми байтами:** бинарное значение вызывает
+  `startup_failure` workflow с аннотацией «not properly UTF-8 encoded» (прогон `53160668195`).
 
 Локально токенов ботов нет. GitHub-токен для API-скриптов (`work/gh.py`) берётся из
 `git credential fill` (тот же credential helper, что и для push); он не печатается в лог.

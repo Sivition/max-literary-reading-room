@@ -43,12 +43,33 @@ git push origin HEAD:main
 
 ## В. Одобрить публикацию изданий
 
-Через GitHub: Actions → **Doyle vault approval** → Run workflow:
+Через GitHub: Actions → **Doyle vault approval** → Run workflow
+(или `python work\dispatch_approve.py "<токены>" ["<revoke>"]` — скрипт сам шлёт
+`confirm=publish` и печатает новый run id):
 
 - approve: `838053` или `work:2` или `838000-838010` (можно через запятую);
 - confirm: `publish`; запуск.
-- Дождаться зелёного прогона и Pages; проверить книгу на сайте.
+- Дождаться зелёного прогона (`python work\wait_run.py <id>`) и Pages; проверить книгу
+  на сайте (`python work\test_approved_live.py` / `test_batch2_live.py` или вручную).
 - Отозвать: тот же workflow с `revoke=...` и `confirm=publish`.
+
+Массовая публикация очереди уже выполнена (01.01.2027): 62 издания / 33 работы,
+коммиты `1444b07`, `3ce0ca2`, `ea2e579`. Перед новой массовой партией:
+
+1. `python work\pending_plan.py` — закрытые работы очереди с размерами изданий;
+2. `python work\classify_pending.py > work\classify_pending.out` — проверить омнибусы
+   и билингву; при необходимости выбрать конкретные ID вместо `work:<id>`;
+3. оценить размер: `python work\estimate_approve.py "<токены>"`;
+4. после успешного прогона и `git pull` в `preview/` — синхронизировать мастер:
+   `python work\sync_master_catalog.py`, затем `python work\build_site.py` и убедиться,
+   что `git status` в `preview/` чистый (каталог воспроизводится байт-в-байт).
+
+**Если approval-прогон умирает `startup_failure` с 0 jobs:** открыть страницу прогона —
+там будет аннотация. `…not properly UTF-8 encoded` означает, что секрет `DOYLE_VAULT_KEY`
+записан сырыми байтами; нужно перезаписать его base64-строкой через
+`python work\set_vault_secret.py` (он шифрует именно `key_b64.encode('ascii')`).
+Падение шага валидации после строки `Approved N edition(s)` — это уже после расшифровки;
+коммит при этом не создаётся, можно чинить workflow и делать новый dispatch.
 
 Локально:
 
@@ -60,8 +81,11 @@ python editorial\doyle_approve.py --approve work:2
 python editorial\doyle_approve.py --revoke 838053
 ```
 
-После ручной правки `docs/doyle/data/catalog.json` не запускайте вслепую `build_site.py`
-(он может сбросить approved-статусы) — см. предупреждение в [02](02-data-pipeline.md#важно-про-повторную-сборку-после-одобрений).
+Мастер `work/catalog.json` синхронизирован с боевым каталогом 01.01.2027
+(`work/sync_master_catalog.py`), поэтому повторный `build_site.py` сохраняет approved-статусы.
+При ручных правках боевого `docs/doyle/data/catalog.json` сначала перенесите их в мастер
+(или снова запустите sync) — иначе пересборка может вернуть старые статусы; см.
+[02](02-data-pipeline.md#важно-про-повторную-сборку-после-одобрений).
 
 ## Г. Обновить текст/календарь постов
 
