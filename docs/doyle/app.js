@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 if(/Telegram/i.test(navigator.userAgent)&&!(window.Telegram&&window.Telegram.WebApp)){
   const s=document.createElement('script');
   s.src='https://telegram.org/js/telegram-web-app.js'; s.async=true;
-  s.onload=()=>{try{const a=activeWebApp();if(a){if(a.ready)a.ready();if(a.expand)a.expand()}}catch{}};
+  s.onload=()=>{try{const a=activeWebApp();if(a){if(a.ready)a.ready();if(a.expand)a.expand()}}catch{};try{if(inMiniApp()){const b=$('tg-open');if(b)b.hidden=true}}catch{}};
   document.head.appendChild(s);
 }
 function activeWebApp(){
@@ -214,6 +214,47 @@ function changeRoute(params){
   if(!/tgWebApp/i.test(url.hash))url.hash='';
   for(const [k,v] of Object.entries(params)){if(v===null||v===undefined||v==='')url.searchParams.delete(k);else url.searchParams.set(k,String(v))}
   try{history.pushState({},'',url)}catch{}
+  syncTgBannerLink();
+}
+
+/* ---------- Telegram mini app hint (legacy / browser links) ---------- */
+const TG_APP_BASE='https://t.me/ChehovReadingRoomBot?startapp=';
+function inMiniApp(){
+  const all=location.search+'&'+location.hash;
+  if(/(?:^|[?&#])(?:tgWebAppData|tgWebAppStartParam|tgWebAppVersion|tgWebAppPlatform|WebAppData|WebAppStartParam|start_param)=/.test(all))return true;
+  if(/[?&]startapp=/.test(location.search))return true;
+  try{const a=activeWebApp();if(a&&a.initData)return true}catch{}
+  try{if(window.WebApp&&window.WebApp.initData)return true}catch{}
+  return false;
+}
+function tgBannerNeeded(){
+  if(inMiniApp())return false;
+  try{if(sessionStorage.getItem(PREFIX+'tg-banner-off')==='1')return false}catch{}
+  // Old channel posts and the old pin point to .../doyle/index.html?v=1#bN.
+  if(/\/index\.html$/.test(location.pathname)||new URLSearchParams(location.search).get('v')==='1')return true;
+  if(/Telegram/i.test(navigator.userAgent))return true;
+  try{const r=new URL(document.referrer);if(/(^|\.)telegram\.org$/.test(r.hostname)||/(^|\.)t\.me$/.test(r.hostname))return true}catch{}
+  return false;
+}
+function tgOpenHref(){
+  const book=Number(new URLSearchParams(location.search).get('book'));
+  const inBook=$('library').hidden&&book>0;
+  return TG_APP_BASE+(inBook?'doyle_book_'+book:'doyle');
+}
+function syncTgBannerLink(){
+  const a=$('tg-open-link'); if(a)a.href=tgOpenHref();
+}
+function renderTgBanner(){
+  const box=$('tg-open'); if(!box)return;
+  if(!tgBannerNeeded()){box.hidden=true;return}
+  if(!box.hidden&&$('tg-open-link')){syncTgBannerLink();return}
+  box.replaceChildren();
+  const text=document.createElement('span');
+  text.textContent='Удобнее читать в мини-приложении Telegram — без браузера.';
+  const a=document.createElement('a'); a.id='tg-open-link'; a.href=tgOpenHref(); a.textContent='Открыть в мини-приложении';
+  const x=document.createElement('button'); x.type='button'; x.className='tg-close'; x.setAttribute('aria-label','Скрыть подсказку'); x.title='Скрыть'; x.textContent='×';
+  x.addEventListener('click',()=>{box.hidden=true;try{sessionStorage.setItem(PREFIX+'tg-banner-off','1')}catch{}});
+  box.append(text,a,x); box.hidden=false;
 }
 
 /* ---------- details / recommendations ---------- */
@@ -526,6 +567,7 @@ function route(){
 }
 async function init(){
   applySettings();
+  renderTgBanner();
   if(tg){try{tg.ready&&tg.ready();tg.expand&&tg.expand()}catch{}}
   if(tg&&tg.onEvent)try{tg.onEvent('themeChanged',()=>{})}catch{}
   if(tg&&tg.BackButton&&tg.BackButton.onClick)tg.BackButton.onClick(()=>{if(!$('reader').hidden)showLibrary(state.section,true)});
@@ -552,7 +594,7 @@ async function init(){
       openWork(w.id,{push:true,autoread:true});
     });
     $('continue-top').addEventListener('click',()=>{const c=state.hist.find(h=>h.pct<97);if(c)resume(c)});
-    route();
+    route(); syncTgBannerLink();
   }catch(err){
     $('catalog').replaceChildren(el('p','empty','Не удалось загрузить каталог. Откройте читальню по ссылке https://sivition.github.io/max-literary-reading-room/doyle/ и обновите страницу.'));
   }
@@ -576,7 +618,7 @@ window.addEventListener('scroll',()=>{
   clearTimeout(saveTimer); saveTimer=setTimeout(recordPosition,350);
 },{passive:true});
 window.addEventListener('pagehide',recordPosition);
-window.addEventListener('popstate',()=>route());
+window.addEventListener('popstate',()=>{route();syncTgBannerLink()});
 window.addEventListener('resize',()=>{if(state.reading)updateProgress()});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

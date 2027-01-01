@@ -21,6 +21,12 @@ h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:500;line-height
 h1{font-size:clamp(21px,4.6vw,28px)}
 .masthead-actions{display:flex;gap:6px;flex-shrink:0}
 .icon-button{min-height:42px;padding:0 12px;border-radius:11px;font-size:14px;white-space:nowrap}
+.tg-open{display:flex;align-items:center;justify-content:center;gap:8px 12px;flex-wrap:wrap;padding:10px 16px;background:var(--hero);color:var(--hero-text);border-bottom:1px solid var(--gold);font-size:13.5px;line-height:1.35}
+.tg-open span{flex:1 1 220px;max-width:720px;text-align:center}
+.tg-open a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 16px;border-radius:999px;background:#e2c592;color:#1d3a33;font-weight:700;text-decoration:none;white-space:nowrap}
+.tg-open a:hover{background:#f0d6a8}
+.tg-open .tg-close{min-height:36px;width:36px;padding:0;border:0;background:transparent;color:var(--hero-text);font-size:20px;line-height:1;opacity:.75}
+.tg-open .tg-close:hover{opacity:1;border:0}
 main{max-width:1140px;margin:auto;padding:18px 22px 40px}
 .intro{position:relative;overflow:hidden;padding:clamp(22px,5vw,40px);background:var(--hero);color:var(--hero-text);border:1px solid var(--gold);border-radius:18px}
 .intro .eyebrow{color:#e2c592;margin-bottom:10px}
