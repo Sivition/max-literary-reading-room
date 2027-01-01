@@ -134,6 +134,10 @@ Mini App («Открыть читальню» → `https://t.me/ChehovReadingRoo
   `mid.ffffb476c8369aa301a2d1dc8d341d88`, текст «📖 «Голубой карбункул» / Что можно узнать
   о незнакомце по его старой шляпе?», `open_app`-кнопка с payload `doyle_book_10`
   (подтверждено `check all` `53158806020` и логом `MAX sent … work 10`).
+- **Вечерний пост 1** (01.01.2027, 21:53 UTC, schedule-run `53205271154`, head `bd64a32`):
+  `mid.ffffb476c8369aa301a2d33e61361173`, «🔎 «Голубой карбункул» · Вечерняя подсказка /
+  Следы свечного воска…», payload `doyle_book_10`; `check all` `53205806092` подтвердил
+  порядок сообщений (вечерний — последний), дублей нет.
 
 ### Telegram
 
@@ -161,6 +165,12 @@ Mini App («Открыть читальню» → `https://t.me/ChehovReadingRoo
     `Telegram sent 7 work 10`; кнопка «Читать» перепрошита `editMessageReplyMarkup`
     (режим `relink-tg`, пара `7:0`) на
     `https://t.me/ChehovReadingRoomBot/doyle?startapp=doyle_book_10`.
+  - **id 8** — вечерний пост 1 (21:53 UTC, schedule-run `53205271154`,
+    задержка cron 5 ч 53 мин, отправлен после московской полуночи веткой «вчерашний слот 1»):
+    `Telegram sent 8 work 10`, текст «🔎 «Голубой карбункул» · Вечерняя подсказка…»,
+    кнопка уже в новом формате `.../doyle?startapp=doyle_book_10` (код `bd64a32`).
+    В Web K (`work/list_buttons.py`) у сообщений 7 и 8 и пина 4 — все 4 кнопки нового
+    формата, старых ссылок нет.
 - **E2E-проверка в Telegram Web K (01.01.2027 ~20:35 UTC, скрипт
   `work/e2e_channel_button.py`, скриншот `work/e2e_post7_1.png`):** в DOM канала все три
   кнопки (`a.reply-markup-button`) имеют href нового формата; клик по «Читать» поста 7 →
